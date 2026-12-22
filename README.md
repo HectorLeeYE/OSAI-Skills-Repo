@@ -6,3 +6,7 @@ I confess that I will **not** manually create this, and will only edit this.
 It is not my first advanced offsec exam, but it is my first time attacking AI systems. 
 
 It's public because nothing here is confidential and plus, I don't want to put any keys in my kali for well, safety reasons. 
+
+## Todos/Tochecks
+- Do I need to put in skills.md to use specific tools like feroxbuster, or is it better to leave it to the bot discretion?
+- Am I wasting my time even making this repo, should I just use a framework like artex or something similar? 
