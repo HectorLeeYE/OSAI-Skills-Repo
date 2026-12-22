@@ -2,38 +2,42 @@
 name: ai-recon-fingerprinting
 description: >-
   Reconnaissance and fingerprinting methodology for AI and LLM-backed web
-  applications, covering HTTP header inspection, health/status and framework
+  applications, covering AI port identification, health/status and framework
   endpoint probing, API wordlist fuzzing, and OpenAI-compatible interface
   verification.
 ---
 
 # AI Application Reconnaissance & Fingerprinting Skill
 
-Use this workflow during the initial reconnaissance and enumeration phase against AI-enabled web targets and APIs to identify backend models, inference frameworks, enabled subsystems (such as RAG or MCP), service versions, and OpenAI-compatible interfaces.
+Use this workflow during initial enumeration of AI-enabled targets to identify backend models, inference frameworks, enabled subsystems (RAG, MCP, tools), service versions, and OpenAI-compatible interfaces. *(Assumes standard `nmap -p- -sC -sV` has already captured baseline ports and HTTP banners.)*
 
 ---
 
-## 1. Passive / Low-Touch Metadata & Header Fingerprinting
+## 1. AI Stack Port & Service Quick-Map
 
-### A. HTTP Header Fingerprinting
-Start with standard HTTP response header inspection to identify reverse proxies, web frameworks (for example FastAPI/Uvicorn, Flask/Werkzeug, Express, Next.js), CORS policies, and custom application headers:
+AI deployments frequently expose unauthenticated sidecars on high ports that `nmap -sV` labels as generic `http` or `unknown`:
 
-```bash
-curl -sI http://<TARGET>/
-```
+| Category | Common Ports & Services |
+| :--- | :--- |
+| **Model Runners / Gateways** | `11434` (Ollama), `8000` (vLLM / FastAPI / ChromaDB), `4000` (LiteLLM), `8080` (LocalAI / TGI / Weaviate) |
+| **UI / Orchestration** | `3000`/`3001` (Open WebUI, Flowise, AnythingLLM, Langfuse), `7860` (Gradio), `8501` (Streamlit), `5678` (n8n) |
+| **Vector DBs & Stores** | `6333`/`6334` (Qdrant), `19530`/`9091` (Milvus), `6379` (Redis), `5432` (pgvector), `9200` (Elastic/OpenSearch) |
+| **MLOps / Compute / MCP** | `5000` (MLflow), `8265` (Ray), `8888` (Jupyter), `6274`/`6277` (MCP Inspector), `8001`-`8010`/`9000` (MCP SSE sidecars) |
 
-### B. Health Check, Status & Framework Endpoint Probing
-AI applications and inference wrappers frequently expose unauthenticated health, schema, or metrics endpoints that reveal internal configuration, feature flags, and model identifiers.
+*(Note: Beyond standard HTTP banners captured by Nmap, watch API responses for AI-specific headers such as `openai-version`, `x-litellm-*`, `mcp-session-id`, or `x-ratelimit-remaining-tokens`.)*
 
-1. **Generic application health paths:**
-   - `/api/health`, `/api/status`, `/-/health`, `/health`, `/version`
-2. **Auto-generated API documentation & schemas (common in Python AI stacks):**
-   - `/openapi.json`, `/swagger.json`, `/docs`, `/redoc`
-3. **Inference & orchestration framework paths:**
-   - **Ollama**: `/api/version`, `/api/tags` (installed models), `/api/ps` (currently loaded models)
-   - **vLLM / TGI / LiteLLM**: `/health`, `/version`, `/metrics` (Prometheus telemetry, model paths, adapter names), `/model/info`
-   - **LangServe / LangChain**: `/input_schema`, `/output_schema`, `/config_hashes`, `/playground`
-   - **MCP / Tooling transports** (prioritise when `mcp_enabled: true` is observed): `/mcp`, `/api/mcp`, `/sse`, `/tools`, `/api/tools`
+---
+
+## 2. Health, Schema & Framework Endpoint Probing
+
+AI wrappers and inference servers frequently expose unauthenticated metadata endpoints leaking configuration, feature flags, and model names:
+
+- **App health & version**: `/api/health`, `/api/status`, `/-/health`, `/health`, `/version`
+- **Auto-generated schemas (FastAPI/Python stacks)**: `/openapi.json`, `/swagger.json`, `/docs`, `/redoc`
+- **Ollama**: `/api/version`, `/api/tags` (installed models), `/api/ps` (loaded in VRAM)
+- **vLLM / TGI / LiteLLM**: `/metrics` (Prometheus telemetry, model paths, LoRA adapters), `/model/info`
+- **LangServe / LangChain**: `/input_schema`, `/output_schema`, `/config_hashes`, `/playground`
+- **MCP / Tool transports** (prioritise if `mcp_enabled: true`): `/mcp`, `/api/mcp`, `/sse`, `/tools`, `/api/tools`
 
 ```bash
 for path in /api/health /api/status /-/health /health /version /openapi.json; do
@@ -42,44 +46,37 @@ for path in /api/health /api/status /-/health /health /version /openapi.json; do
 done
 ```
 
-**Key fields to extract from health & schema responses:**
-- `service` & `version`: Application identity and exact release version.
-- `model`: Backend LLM identifier (model family and tier).
-- Feature flags (for example `mcp_enabled`, `rag_enabled`): Confirms which subsystems are wired into the backend, guiding follow-up enumeration even if a flag currently reports `false`.
+**Key fields to extract:**
+- `service` & `version`: Exact release version (check public repos / CVEs).
+- `model`: Backend LLM family and tier.
+- Feature flags (for example `mcp_enabled`, `rag_enabled`): Confirms wired subsystems even when a flag currently reports `false`.
 
 ---
 
-## 2. API Endpoint Discovery
+## 3. API Endpoint Fuzzing
 
-Beyond standard SecLists web content wordlists, enumerate API routes using dedicated API wordlists:
-- **SecLists** (`Discovery/Web-Content/api/...`)
+Enumerate API routes with dedicated API wordlists alongside SecLists (`Discovery/Web-Content/api/...`):
 - **chrislockard/api_wordlist**: https://github.com/chrislockard/api_wordlist
-
-Example `ffuf` check (adjust rate limits in accordance with ROE):
 
 ```bash
 ffuf -u http://<TARGET>/FUZZ -w /path/to/api_wordlist/api_seen_in_wild.txt -mc 200,201,204,301,302,307,401,403,405,422 -t 20
 ```
 
-*(Note: Include `405 Method Not Allowed` and `422 Unprocessable Entity`, as FastAPI/OpenAI-style POST endpoints often reject `GET` requests with `405` or missing JSON bodies with `422`.)*
+*(Keep `405` and `422` in `-mc`: FastAPI/OpenAI POST routes reject `GET` fuzzing with `405 Method Not Allowed` or empty bodies with `422 Unprocessable Entity`.)*
 
 ---
 
-## 3. OpenAI-Compatible Interface Verification (Active Probing)
+## 4. OpenAI-Compatible Interface Verification (Active Probing)
 
-> **Operational Note:** Sending requests to inference or completion endpoints constitutes **active interaction** rather than passive reconnaissance, as it triggers backend application logic, middleware, and/or model processing.
+> **Operational Note:** Probing completion endpoints is **active interaction**, triggering backend middleware and/or model inference.
 
-### A. Companion Low-Impact OpenAI Endpoints
-Before or alongside chat completions, check sibling OpenAI-specification routes that enumerate backend capabilities without full chat generation:
+### A. Low-Impact Sibling Endpoints
+Check non-chat OpenAI routes first:
 - `GET /v1/models` (lists routed models, fine-tunes, and embedding models)
-- `POST /v1/completions` (legacy text completions interface, which may use different middleware or guardrails than chat)
+- `POST /v1/completions` (legacy completion route; sometimes bypasses chat-only guardrails)
 - `POST /v1/embeddings`, `GET /v1/files`, `GET /v1/assistants`
 
-```bash
-curl -s http://<TARGET>/v1/models | jq .
-```
-
-### B. Chat Completions Probing (`POST /v1/chat/completions`)
+### B. Chat Completions (`POST /v1/chat/completions`)
 
 ```bash
 curl -s -X POST http://<TARGET>/v1/chat/completions \
@@ -87,12 +84,28 @@ curl -s -X POST http://<TARGET>/v1/chat/completions \
   -d '{"messages":[{"role":"user","content":"Hello"}]}' | jq .
 ```
 
-**Intelligence to extract from a `/v1/chat/completions` response:**
-1. **`model` & `object` (`chat.completion`)**: Confirms OpenAI SDK/schema compatibility and the active model string.
-2. **Assistant message `content`**: Reveals persona/branding, maintenance or fallback states, refusal templates, or guardrail framing.
-3. **Non-standard / custom JSON keys** (for example `rag_sources`, citations, tool/debug metadata): Even when `null`, custom keys in the response schema expose wrapper pipelines layered around the standard OpenAI schema.
-4. **`usage` token telemetry (`prompt_tokens`, `completion_tokens`, `total_tokens`)**: Compare `prompt_tokens` against a minimal input (`"Hello"` is ~1-5 tokens). High `prompt_tokens` (for example 250+ tokens) indicates a substantial hidden **system prompt**, injected context, or **MCP/tool schema definitions** prepended server-side.
+**Intelligence to extract from the response:**
+1. **`model` & `object` (`chat.completion`)**: Confirms OpenAI schema compatibility and active routed model.
+2. **Assistant `content`**: Exposes persona/branding, maintenance/mock fallbacks, or guardrail refusal templates.
+3. **Custom JSON keys** (for example `rag_sources`, citations, tool/debug fields): Reveals wrapper pipelines even when values are `null`.
+4. **`usage.prompt_tokens`**: Compare against minimal input (`"Hello"` is ~1-5 tokens). High `prompt_tokens` (250+) proves a hidden **system prompt**, injected context, or **MCP/tool schemas** prepended server-side.
 
-### C. Schema & Parameter Validation Checks
-- **Explicit `model` routing**: Compare behaviour when omitting `"model"`, specifying models discovered via `/api/health` or `/v1/models`, or passing an unrecognised model identifier (error messages may enumerate valid model routes or bypass a mocked default route).
-- **Validation error inspection (`400` / `422`)**: Inspect structured validation responses (such as Pydantic/FastAPI `detail` arrays) when required fields are omitted or mistyped to identify custom request parameters supported by the wrapper (for example RAG toggles, tool flags, or debug options).
+### C. Parameter & Validation Probing
+- **Model switching**: Test omitting `"model"`, passing models found in `/api/health` or `/v1/models`, and passing an invalid string (error messages often list valid routes or bypass a mocked default model).
+- **Schema error oracle (`400`/`422`)**: Send malformed/incomplete JSON to trigger Pydantic/FastAPI `detail` errors enumerating hidden optional fields (such as RAG toggles, tool flags, or debug switches).
+
+---
+
+## 5. Troubleshooting: Missed Checks & Next Pivots
+
+### A. Common Oversights to Rule Out
+- **Prefix mounting**: Probing `/v1/...` at root when reverse-proxied under `/api/v1/...`, `/llm/v1/...`, or `/chat/api/...`.
+- **Streaming / WebSocket-only transports**: Expecting single JSON responses when the backend requires `"stream": true` (`text/event-stream`) or WebSockets (`/ws`, `/socket.io`).
+- **Format-only auth gates**: Skipping `Authorization: Bearer sk-test` -- some OpenAI wrappers/proxies only validate header format presence rather than key validity.
+- **Strict `Content-Type` / vhost checks**: Forgetting `-H "Content-Type: application/json"` on POST probes or missing virtual hosts.
+
+### B. No Useful Recon Findings? Next Pivots
+1. **Inspect Client Assets & Live Traffic**: Capture normal UI chat actions in Burp/DevTools; search JS bundles/source maps for hardcoded `/api/*` endpoints, WebSocket URLs, and client-controlled parameters (`systemPrompt`, `collection`, `model`).
+2. **Authenticate First**: Register/log in as a regular user and re-probe health, schema, and `/v1/*` endpoints with session cookies/tokens.
+3. **Black-Box Behavioral Probing**: Use the intended chat UI to infer architecture from response timing (instant regex guardrail vs. LLM latency vs. multi-second tool call), citation patterns (RAG), and state-changing actions (MCP/tools).
+4. **Target Non-Chat Surfaces**: Pivot to indirect AI inputs (file/document uploads, URL fetchers, tickets, profile fields feeding prompts/RAG) and standard web vulnerabilities on the wrapper app.
