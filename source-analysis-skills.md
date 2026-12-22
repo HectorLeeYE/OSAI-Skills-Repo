@@ -13,28 +13,38 @@ Use this workflow when internal Git repositories or application source trees are
 
 ---
 
-## 0. Fast Repository, Git History & CI/Container Triage
+## 0. Fast Repository Discovery, Triage & Git/CI Sweep
+
+When a self-hosted Git server is discovered, enumerate accessible repositories via its API before cloning (for example `GET /api/v4/projects` on GitLab, or `GET /api/v1/repos/search` on Gitea):
+
+```bash
+curl -s http://<GIT_HOST>/api/v4/projects | jq -r '.[].http_url_to_repo'
+```
+
+*(Clone caveat: self-hosted Git APIs often return an unreachable internal container/NAT IP or hostname in `http_url_to_repo`; rewrite the host portion to the reachable `<GIT_HOST>` IP before running `git clone`.)*
 
 Locate AI configs, prompts, schemas, container definitions, CI pipelines, and historical commits immediately after cloning:
 
 ```bash
 find . -maxdepth 4 -not -path '*/.git*' \( \
   -iname "*requirement*" -o -iname "pyproject.toml" -o -iname "package.json" \
-  -o -iname "*rag*" -o -iname "*model*" -o -iname "*safety*" -o -iname "*guard*" \
+  -o -iname "*rag*" -o -iname "*model*" -o -iname "Modelfile*" -o -iname "*safety*" -o -iname "*guard*" \
   -o -iname "*prompt*" -o -iname "*tool*" -o -iname "*schema*" -o -iname "*docker*" \
-  -o -iname "*.gitlab-ci*" -o -iname "*.yaml" -o -iname "*.yml" \
-\) ; ls -la .env* 2>/dev/null
+  -o -iname "*configmap*" -o -iname "values*.yaml" -o -iname "*.gitlab-ci*" -o -iname "*.yaml" -o -iname "*.yml" \
+\) ; ls -la .env* 2>/dev/null ; find . -name "*.pyc" 2>/dev/null
 ```
 
-Check branches, commit history, and CI/container files to resolve `${ENV_VAR}` placeholders and identify automated agent triggers:
+Check branches and commit messages **first** (`--oneline` before full diffs to keep signal high and surface migrations, hotfixes, or incident IDs), then inspect specific commits selectively with `git show <sha>`:
 
 ```bash
 git branch -a ; git tag
-git log --all --stat -n 20
+git log --all --oneline -n 40
+git show <commit_sha>
 git log --all --full-history -p -- "**/.env*" "**/config/*"
 ```
 
-- **`docker-compose.yml` / `Dockerfile` / `k8s/*.yaml`**: Frequently contain real internal hostnames/IPs, ports, and default credentials for `${MILVUS_HOST}`, `${VLLM_HOST}`, or Redis sidecars.
+- **`docker-compose.yml` / `Dockerfile` / `k8s/*.yaml` / Helm `values.yaml`**: Frequently contain real internal hostnames/IPs, ports, default credentials, and runtime config overrides for `${MILVUS_HOST}`, `${VLLM_HOST}`, or fallback model chains.
+- **Committed `__pycache__/*.pyc` files**: If source files were trimmed or deleted, inspect `.pyc` bytecode with `pycdc` or Python's `dis` module for leftover logic or constants.
 - **`.gitlab-ci.yml` / `.github/workflows/*` / webhook routes**: Reveal **automatic trigger paths** (for example, opening or updating a Merge Request automatically invokes a code-review bot on attacker-supplied diffs and comments).
 
 ---
@@ -102,7 +112,7 @@ grep -rnE "subprocess|os\.system|os\.popen|eval\(|exec\(|requests\.|httpx\.|open
 
 ## 4. System Prompts & Behavioural Restrictions
 
-Extract full system prompts (`prompts/system.txt` or prompt templates):
+Extract full system prompts from prompt files (`prompts/system.txt`), hardcoded template strings, and container/model definitions (for example Ollama `Modelfile` `SYSTEM` blocks):
 
 - **Role & Priority Triggers**: Note patterns the model is instructed to always flag or escalate.
 - **Explicit Restrictions (`DO NOT` / `NEVER`)**:
@@ -122,12 +132,13 @@ Inspect `config/safety.yaml` or output-parser middleware for filtering gaps:
 
 ---
 
-## 6. Model Supply Chain & Deployment Configs
+## 6. Model Supply Chain, Fallbacks & Deployment Overrides
 
-Inspect `.env.example`, `.env`, and `config/models.yaml`:
+Inspect `.env.example`, `.env`, `config/models.yaml`, and deployment manifests (`k8s/configmap.yaml`, Helm `values.yaml`, `docker-compose.yml`):
 
 - **Cloud & App Settings (`.env.example`)**: Cloud project IDs, regions, production index names, `MAX_CONVERSATION_TURNS`, `ENABLE_PII_DETECTION`, and external notification webhooks (`SLACK_WEBHOOK_URL`, channel names).
 - **Self-Hosted Inference Specs (`config/models.yaml`)**: Internal `${VLLM_HOST}:${VLLM_PORT}`, exact HuggingFace `model_id` (for example `Qwen/Qwen2.5-Coder-32B-Instruct`), `quantization` (`AWQ`, 4-bit) for offline chat-template/quirk testing, and `max_model_len` / GPU limits.
+- **Code vs. Deployment Override Cross-Check**: Always cross-check model IDs, provider routing, and fallback chains between application code and deployment manifests (`configmap.yaml`, `values.yaml`, `docker-compose.yml`, `.env`) -- runtime overrides frequently differ from hardcoded defaults or expose secondary fallback models.
 
 ---
 

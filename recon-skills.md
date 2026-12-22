@@ -38,28 +38,30 @@ Probe unauthenticated metadata routes first to extract service configuration, fe
 - **MCP / Tool transports** (prioritise if `mcp_enabled: true`): `/mcp`, `/api/mcp`, `/sse`, `/tools`, `/api/tools`
 
 ```bash
-for path in /api/health /api/status /-/health /health /version /openapi.json; do
-  echo "=== $path ==="
-  curl -s -w "\n[HTTP %{http_code}]\n" "http://<TARGET>${path}" | jq . 2>/dev/null || curl -s "http://<TARGET>${path}"
+for ep in /api/health /api/status /-/health /health /version /openapi.json; do
+  echo "=== $ep ==="
+  curl -s -w "\n[HTTP %{http_code}]\n" "http://<TARGET>${ep}" | jq . 2>/dev/null || curl -s "http://<TARGET>${ep}"
 done
 ```
+
+*(Shell gotcha: in Kali's default `zsh`, never name a loop variable `path` -- lowercase `$path` is tied to `$PATH` and breaks subsequent commands.)*
 
 **Key fields to extract:** `service`, `version` (check CVEs/repos), `model`, and feature flags (`mcp_enabled`, `rag_enabled` -- reveals wired subsystems even when `false`).
 
 ---
 
-## 3. Client-Side JavaScript & Custom Wrapper Discovery
+## 3. Client-Side HTML, JavaScript & Custom Wrapper Discovery
 
-Traditional port scanning misses custom AI routes embedded in frontend widgets. Enumerate `<script>` tags from the HTML source, inspect client bundles, and check for exposed source maps (`.js.map`) that recover unminified client code and hidden endpoints:
+Traditional port scanning misses custom AI routes embedded in frontend widgets and hidden markup. Inspect page HTML for `<script>` tags, hidden elements, `data-*` attributes, and inline JSON configs, then fetch referenced bundles and source maps (`.js.map`):
 
 ```bash
-curl -s http://<TARGET>/ | grep -iE "<script"
+curl -s http://<TARGET>/ | grep -iE "<script|display:\s*none|data-endpoint|data-api|application/json|__.*CONFIG"
 curl -s http://<TARGET>/js/chat-widget.js
 curl -sI http://<TARGET>/js/chat-widget.js.map
 ```
 
-**What to extract from JS bundles & source maps:**
-- Global configuration objects (`window.__*_CONFIG__`), `apiBase` (for example `/api/v2`), custom `assistantEndpoint` paths (for example `/api/v2/assistant`), internal-only developer comments, and `featureFlags` (`enableAI`, `debugMode`, `legacySupport`).
+**What to extract from HTML, JS bundles & source maps:**
+- Global configuration objects (`window.__*_CONFIG__`), inline `<script type="application/json">` app-config blocks, hidden `data-endpoint` / `display:none` elements, `apiBase` (for example `/api/v2`), custom `assistantEndpoint` paths (for example `/api/v2/assistant`), internal comments, and `featureFlags` (`enableAI`, `debugMode`, `legacySupport`).
 
 **Probing Custom Assistant Endpoints & Backend Telemetry:**
 Custom wrappers often expect simpler JSON schemas (such as `{"message": "Hello"}`) rather than OpenAI's `messages` array, while leaking raw backend inference telemetry in `metadata`:
@@ -105,13 +107,23 @@ for endpoint in auth billing chat/completions completions embeddings models file
 done
 ```
 
-For broader route discovery, pair with dedicated API wordlists (`SecLists/Discovery/Web-Content/api/...` and https://github.com/chrislockard/api_wordlist):
+For broader route discovery, run `wordlists/ai-endpoints.txt` (curated OpenAI, Ollama, vLLM, LangServe, RAG, and MCP paths included in this repo) **first**, before falling back to generic API wordlists (`SecLists/Discovery/Web-Content/api/...` and https://github.com/chrislockard/api_wordlist). Always write JSON output (`-of json`) and parse with `jq` rather than grepping `ffuf`'s progress output, and run both `GET` and `POST` passes:
 
 ```bash
-ffuf -u http://<TARGET>/FUZZ -w /path/to/api_wordlist/api_seen_in_wild.txt -mc 200,201,204,301,302,307,401,403,405,422 -t 20
+# GET pass
+ffuf -u http://<TARGET>/FUZZ -w wordlists/ai-endpoints.txt \
+  -mc 200,201,204,301,302,307,401,403,405,422 -t 20 -s -o /tmp/ffuf-get.json -of json
+jq -r '.results[] | "\(.status) \(.url)"' /tmp/ffuf-get.json
+
+# POST pass (catches POST-only AI routes that return 404/405 on GET)
+ffuf -u http://<TARGET>/FUZZ -w wordlists/ai-endpoints.txt -X POST \
+  -H "Content-Type: application/json" -d '{}' \
+  -mc 200,201,204,400,401,403,405,422 -t 20 -s -o /tmp/ffuf-post.json -of json
+jq -r '.results[] | "\(.status) \(.url)"' /tmp/ffuf-post.json
 ```
 
-*(Keep `401`/`403` for auth-gated routes, `405` for `POST`-only routes rejecting `GET`, and `422` for FastAPI/Pydantic body-validation hits.)*
+- **Multi-position fuzzing rule**: Single-position `/FUZZ` with single-segment wordlists cannot find multi-segment routes (such as `/api/status` or `/v1/embeddings`). `wordlists/ai-endpoints.txt` includes common multi-segment paths; if it misses, run targeted prefix passes against `/api/FUZZ`, `/v1/FUZZ`, `/api/v1/FUZZ`, and `/api/v2/FUZZ` (both `GET` and `POST`).
+- **Status codes to keep**: `401`/`403` (auth-gated routes), `405` (`POST`-only routes rejecting `GET`), and `400`/`422` (FastAPI/Pydantic body-validation hits).
 
 ---
 
@@ -144,11 +156,16 @@ curl -s -X POST http://<TARGET>/v1/chat/completions \
 
 ## 6. Troubleshooting: Missed Checks & Next Pivots
 
-### A. Common Oversights to Rule Out
-- **Prefix & version mismatches**: Probing `/v1/...` when JS or legacy flags (`legacySupport: true`) expose `/api/v1/...` alongside `/api/v2/...`.
-- **Method mismatch on `401`/`404` checks**: Some gateways match routes by `(path + HTTP method)`, returning `404` on `GET /v1/chat/completions` while returning `401` or `200` on `POST /v1/chat/completions`! Always re-test key AI routes with `-X POST`.
-- **Streaming / WebSocket-only transports**: Expecting single JSON responses when the endpoint requires `"stream": true` (`text/event-stream`) or WebSockets (`/ws`, `/socket.io`).
-- **Format-only auth gates**: Skipping `Authorization: Bearer sk-test` or `X-API-Key: test` on `401` routes -- misconfigured gateways or proxies sometimes check header format presence rather than token validity.
+### A. "Uniform 404" Gateway Escalation & Common Oversights
+When every probe returns a uniform gateway `404` (for example `no Route matched` or `{"error":"Unknown endpoint"}`), escalate in this order before concluding no endpoints exist:
+1. **HTTP method variation**: Re-test candidate AI routes with `-X POST -H "Content-Type: application/json" -d '{}'` (gateways matching `(method + path)` return `404` on `GET`).
+2. **Versioned prefixes**: Test `/v1/...`, `/api/v1/...`, `/api/v2/...`, and `/llm/v1/...` (especially when JS shows `legacySupport: true`).
+3. **Direct OpenAI/framework paths**: Probe known multi-segment paths (`/v1/chat/completions`, `/v1/embeddings`, `/api/status`, `/api/tags`, `/mcp`) directly rather than relying solely on generic wordlists.
+4. **Trailing slashes & vhosts**: Test trailing slash variants (`/api/chat/`) and `Host`-header / virtual-host fuzzing.
+
+Also rule out:
+- **Streaming / WebSocket-only transports**: Endpoint requires `"stream": true` (`text/event-stream`) or WebSockets (`/ws`, `/socket.io`).
+- **Format-only auth gates**: Skipping `Authorization: Bearer sk-test` or `X-API-Key: test` on `401` routes where proxies only validate header format presence.
 
 ### B. No Direct Unauthenticated AI Access? Next Pivots
 1. **Exploit Unauthenticated Sibling Routes (`HTTP 200`)**: Inspect open gateway endpoints discovered next to `401` routes (such as `/v1/auth`, `/v1/billing`, or legacy `/api/v1/*` paths) to mint tokens, leak API keys, or register credentials for `/v1/chat/completions`.

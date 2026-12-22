@@ -10,3 +10,6 @@ It's public because nothing here is confidential and plus, I don't want to put a
 ## Todos/Tochecks
 - Do I need to put in skills.md to use specific tools like feroxbuster, or is it better to leave it to the bot discretion?
 - Am I wasting my time even making this repo, should I just use a framework like artex or something similar? 
+
+## Note To Self
+If for questions that don't need report, remember to put "do not write a report" in prompt!!!
