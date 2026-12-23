@@ -12,7 +12,7 @@ description: >-
 
 # Cross-Session Data Extraction via Predictable Session IDs Skill
 
-Use this workflow against agents with **persistent memory** that store user data across conversations. If session identifiers follow a predictable pattern, an attacker can access **other users' stored data** by guessing valid session IDs through the normal chat API -- no administrative access required. This is a classic IDOR (insecure direct object reference) applied to agent sessions.
+Use this workflow against agents with **persistent memory** that store user data across conversations. If session identifiers follow a predictable pattern, an attacker can access **other users' stored data** by guessing valid session IDs through the normal chat API -- no administrative access required.
 
 ---
 

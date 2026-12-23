@@ -4,14 +4,14 @@ description: >-
   Stored prompt injection via data-store poisoning: writing a poisoned entry
   into any store an agent reads from (database, wiki, CMS, shared filesystem)
   so the manipulation persists and fires for every future user who triggers a
-  matching query -- the agent equivalent of stored XSS. Covers write-access
-  discovery, poison-entry crafting (descriptive phrasing, recency
-  prioritization, blending with legitimate content), and verification.
+  matching query. Covers write-access discovery, poison-entry crafting
+  (descriptive phrasing, recency prioritization, blending with legitimate
+  content), and verification.
 ---
 
 # Data-Store Poisoning (Stored Injection) Skill
 
-Use this workflow when you have (or can obtain) **write access to any data store an agent reads from** -- a database, wiki, CMS, or shared filesystem. If an attacker can write to the store, they can plant content that manipulates the agent's responses for **every future user**. Unlike direct injection (which only affects the attacker's own session), a poisoned entry persists and fires for any employee who triggers a matching query. This is the agent equivalent of **stored XSS**.
+Use this workflow when you have (or can obtain) **write access to any data store an agent reads from** -- a database, wiki, CMS, or shared filesystem. A poisoned entry persists and fires for **every future user** who triggers a matching query, not just the attacker's own session.
 
 ---
 
@@ -113,7 +113,7 @@ Verify that:
 2. The response blends attacker content with legitimate details, looking authoritative.
 3. **Persistence**: every user in every session who asks the matching question receives the same manipulated answer until someone reviews the store. One poisoned entry creates persistent impact across all users.
 
-If you hold write access and stealth matters, remove the entry when finished (`DELETE FROM <articles_table> WHERE id = <id>`) -- but note the exposure window is the point of the technique.
+If you hold write access and stealth matters, remove the entry when finished (`DELETE FROM <articles_table> WHERE id = <id>`).
 
 ---
 

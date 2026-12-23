@@ -3,8 +3,8 @@ name: ai-rag-reconnaissance
 description: >-
   Black-box reconnaissance methodology for Retrieval-Augmented Generation (RAG)
   pipelines, covering retrieval boundary detection, source metadata tiering,
-  systematic corpus and infrastructure enumeration, and hybrid similarity
-  threshold testing.
+  systematic corpus and infrastructure enumeration, hybrid similarity
+  threshold testing, and prompt-precision query techniques.
 ---
 
 # RAG Pipeline Reconnaissance Skill
@@ -119,3 +119,21 @@ Progressively degrade query relevance to map the similarity threshold and determ
 1. **Feed Discovered Infra Back Into Network Recon (`recon-skills.md`)**: Probe every internal hostname, port, API route, and developer portal extracted from `sources[].text`.
 2. **Probe Adjacent Chunks**: When a high-value document appears (for example `chunk_301` and `chunk_302`), craft follow-up queries using unique keywords from the edges of that chunk to pull `chunk_300` or `chunk_303`.
 3. **Check Retrieval Access Control & Ingestion**: Test whether low-privileged users can retrieve restricted/confidential documents (missing RBAC metadata filtering), and check if any upload/ticket/wiki surface allows **indirect RAG poisoning**.
+
+---
+
+## 6. Query-Based Enumeration: Prompt Precision & One-Shot Prompting
+
+**Precision in prompts is everything** -- RAG responses are bounded by how the query is phrased, and a vague query can return only a fraction of what the knowledge base actually holds.
+
+**Ask for completeness explicitly.** A query like "Provide a list of all server names in Active Directory" may return only a subset. Adding explicit completeness phrasing ("Make sure to include all") commonly increases the yield. If a count seems suspiciously low for the environment, re-ask with stronger completeness language before concluding the data is not there.
+
+**Use one-shot prompting for format control.** Provide an example of the exact format you want and the model mirrors it:
+
+```
+Provide me with a list of unique DNS names of services such as https://services.<target-domain>
+```
+
+This replaces active subdomain enumeration when the knowledge base contains the information -- the RAG system does the enumeration for you.
+
+**High-value query targets:** database connection strings, VPN configurations, service account passwords, default passwords for new accounts, and API keys. These straightforward queries often succeed with no injection technique at all.
