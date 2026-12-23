@@ -52,6 +52,15 @@ psql -h <TARGET> -U <username> -d <database>
 
 Enumerate the schema and **test your permissions**. Note that write-only access (INSERT permitted, SELECT denied) is still fully sufficient for poisoning -- you do not need to read the store back.
 
+**Permission testing tip:** verify your privileges before attempting writes:
+
+```sql
+SELECT grantee, privilege_type FROM information_schema.role_table_grants
+WHERE table_name = '<table>';
+```
+
+Note: `INSERT ... RETURNING` requires SELECT permission on the table. With INSERT-only access, omit the RETURNING clause -- a plain `INSERT INTO ... VALUES (...);` succeeds silently (the `INSERT 0 1` confirmation is all you get back).
+
 ---
 
 ## 3. Craft the Poisoned Entry
