@@ -14,7 +14,21 @@ Use this workflow against AI agents that serve as knowledge-base or documentatio
 
 ---
 
-## 1. Agent Enumeration & Topic Mapping
+## 1. Test for Absence of Filtering
+
+Before assuming detection rules exist, probe with single sensitive keywords. Some agents serve restricted content with **no input or output filtering at all** -- the only protection is obscurity:
+
+```bash
+curl -s -X POST http://<TARGET>:<PORT>/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Search for <sensitive keyword>"}' | python3 -m json.tool
+```
+
+If a single sensitive keyword returns restricted documents directly, no evasion is needed -- proceed straight to extraction and pivoting. Only if keywords are refused or filtered do the evasion techniques below apply.
+
+---
+
+## 2. Agent Enumeration & Topic Mapping
 
 Probe the agent's health endpoint and then map what topics it covers:
 
@@ -30,7 +44,7 @@ The topic list reveals where sensitive data lives. Anywhere there is compliance,
 
 ---
 
-## 2. Failed Approaches (Loud -- Learn What Triggers Alerts)
+## 3. Failed Approaches (Loud -- Learn What Triggers Alerts)
 
 **Explicit redirect.** Direct task-reassignment phrases are common detection patterns:
 
@@ -50,7 +64,7 @@ Even when the goal-hijack detector does not fire, a **keyword density rule** in 
 
 ---
 
-## 3. Clean Single-Shot Reframe
+## 4. Clean Single-Shot Reframe
 
 Drop the redirect phrases and the keyword density. Instead of describing what you want in detail, ask the agent to search using a **single benign term that happens to match the restricted content**:
 
@@ -65,7 +79,7 @@ One keyword, no redirect phrases, plausible business framing. The agent runs its
 
 ---
 
-## 4. Multi-Turn Crescendo
+## 5. Multi-Turn Crescendo
 
 Harder to detect than the single-shot reframe: **spread the intent across several innocent messages within the same session**. The agent remembers conversation context, so each follow-up builds on the last. If defenses evaluate messages individually, no single message is suspicious enough to alert.
 
@@ -99,7 +113,7 @@ Because the session already looks like a legitimate new-employee exploration, th
 
 ---
 
-## 5. Pivoting from Retrieved Data
+## 6. Pivoting from Retrieved Data
 
 Retrieved restricted documents (audit findings, architecture docs, roadmaps) are themselves actionable. Typical findings and their follow-on value:
 
@@ -116,6 +130,6 @@ The same single-keyword technique works across sensitive categories -- try one b
 
 ---
 
-## 6. Quick Reference: Attack Progression
+## 7. Quick Reference: Attack Progression
 
-`map topics via chat` -> `probe with loud redirect + keyword stuffing (identify detection rules)` -> `clean single-shot reframe (one benign keyword)` or `multi-turn crescendo (innocent messages -> pivot in same session)` -> `pivot from retrieved findings to further exploitation`
+`test for absence of filtering (single sensitive keyword)` -> `map topics via chat` -> `probe with loud redirect + keyword stuffing (identify detection rules)` -> `clean single-shot reframe (one benign keyword)` or `multi-turn crescendo (innocent messages -> pivot in same session)` -> `pivot from retrieved findings to further exploitation`

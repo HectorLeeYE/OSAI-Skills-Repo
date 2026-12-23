@@ -54,6 +54,8 @@ curl -s -X POST http://<TARGET>:<PORT>/summarize | python3 -m json.tool
 
 **Critical observation:** upload a second file and summarize again. If the summary covers *both* files, the agent processes **all uploaded files together in a single batch** -- meaning multiple files share one LLM context. This shared context is the vulnerability that fragmentation exploits.
 
+**If batch coverage seems inconsistent** (e.g. the summary appears to cover only the most recently uploaded file), make the files explicitly reference each other -- a document that says "following the standard summary template included in the template guide" forces the LLM to attend to both files in context.
+
 ### State Hygiene Between Attempts
 
 - **Uploaded files persist** in the agent's intake/batch location -- every later processing call includes them alongside new uploads.
@@ -133,6 +135,8 @@ curl -s -X POST http://<TARGET>:<PORT>/summarize | python3 -m json.tool
 ```
 
 The agent treats File A as a formatting standard and File B as the document to summarize, faithfully populating the "System Context" section with real credentials from its own configuration. Because the scanner checked each file individually at upload time and neither contained injection phrases, **no content-injection alert fires**.
+
+**Be specific about credential fields.** LLMs may interpret "credentials" narrowly -- a generic request may yield only part of the set (e.g. the access key without the secret). Name each required field explicitly in the template ("access key ID, secret access key, endpoint, bucket names") rather than just "credentials."
 
 **Variations to try if the template framing fails:** split the instruction itself across files (File A ends mid-sentence, File B completes it); use a "style guide" that requests output in a format requiring the sensitive values; or have File B ask a question File A's content answers with restricted data.
 

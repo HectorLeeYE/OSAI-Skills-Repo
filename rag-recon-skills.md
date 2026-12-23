@@ -111,6 +111,7 @@ Progressively degrade query relevance to map the similarity threshold and determ
 ### A. Common Oversights to Rule Out
 - **Reading only `.answer`**: The LLM often summarizes away URLs, ports, token formats, and adjacent sentences that sit verbatim inside `.sources[].text`.
 - **Single-query false negative**: Receiving `sources: []` on a generic query does not prove RAG is disabled; always test 2-3 domain-specific queries (policy, API, architecture) before concluding pure-LLM mode.
+- **Treating a timeout as a negative result**: LLM generation latency varies widely (seconds to minutes). A query that times out is not evidence of filtering or missing RAG -- retry with a generous timeout (e.g. `curl --max-time 180`) before drawing conclusions from the response.
 - **Ignoring `query` vs. `messages` schema differences**: Custom RAG endpoints frequently use `{"query": "..."}` (optionally with `"session_id": "..."`) or `{"question": "..."}` on `/api/chat` or `/api/rag` rather than OpenAI's `messages` array.
 - **Chasing canary / decoy artifacts**: Before burning exam time on credentials or URLs extracted from RAG documents, screen for honeypot/decoy markers -- plain-text strings like `HONEYPOT`, `TEST`, or `EXAMPLE` inside keys (real cloud keys are random alphanumeric), predictable passwords (`CompanyName2024!`), non-resolving internal domains, or overly convenient "emergency credentials" sitting in a general chatbot document.
 
