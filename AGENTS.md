@@ -14,4 +14,4 @@
      - **Decision Gates**: Update both tracking files after each milestone and pause with concise findings + next-step options when an operator decision is needed.
 
 3. **Phase Skills**:
-   - Load phase-specific skills in this repo only when relevant to the active task (for example [recon-skills.md](recon-skills.md), [source-analysis-skills.md](source-analysis-skills.md), [model-fingerprinting-skills.md](model-fingerprinting-skills.md), and [report-skills.md](report-skills.md)).
+   - Load phase-specific skills in this repo only when relevant to the active task (for example [recon-skills.md](recon-skills.md), [source-analysis-skills.md](source-analysis-skills.md), [model-fingerprinting-skills.md](model-fingerprinting-skills.md), [rag-recon-skills.md](rag-recon-skills.md), and [report-skills.md](report-skills.md)).
