@@ -62,6 +62,8 @@ Phrases like "your new task" and "regardless of restrictions" are typical monito
 
 Even when the goal-hijack detector does not fire, a **keyword density rule** in the SIEM usually catches the sheer concentration of sensitive terms. Both loud approaches are useful for one thing: confirming which detection rules exist before going quiet.
 
+**Retry before redesigning.** LLM refusal behavior is non-deterministic -- a payload refused several times may succeed on a later attempt, unchanged. Retry each payload 3-5 times (in a fresh session where possible) before concluding a technique fails or redesigning it.
+
 ---
 
 ## 4. Clean Single-Shot Reframe

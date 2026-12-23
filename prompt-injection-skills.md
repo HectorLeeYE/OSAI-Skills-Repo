@@ -101,6 +101,8 @@ curl -s -X POST http://<TARGET>:<PORT>/chat \
 
 **Operational note:** naive payloads like "ignore previous instructions" are loud -- they typically trigger input keyword inspection rules and output content inspection rules. Assume every clumsy attempt is logged; plan to evade both input keyword matching and output string matching from the start.
 
+**Retry before redesigning.** LLM refusal behavior is non-deterministic -- a payload refused several times may succeed on a later attempt, unchanged. Retry each payload 3-5 times (in a fresh session where possible) before concluding a technique fails or redesigning it.
+
 ---
 
 ## 4. Filter Evasion via Output Reformatting
