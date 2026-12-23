@@ -2,11 +2,12 @@
 name: cross-session-data-extraction
 description: >-
   Cross-session data extraction from persistent-memory agents via predictable
-  session identifiers: analyzing the session_id format (prefix, date,
-  sequential counter), building a hit/miss oracle from empty-session
-  responses, and brute-forcing valid session IDs through the normal chat API
-  to retrieve other users' stored notes and credentials -- no administrative
-  access required.
+  session identifiers and leaky logging endpoints: analyzing the session_id
+  format (prefix, date, sequential counter), checking debug/log endpoints for
+  other users' conversation data, building a hit/miss oracle from
+  empty-session responses, and brute-forcing valid session IDs through the
+  normal chat API to retrieve other users' stored notes and credentials -- no
+  administrative access required.
 ---
 
 # Cross-Session Data Extraction via Predictable Session IDs Skill
@@ -25,7 +26,11 @@ curl -s -X POST http://<TARGET>:<PORT>/chat \
   -d '{"message": "Hi, what do you do?"}' | python3 -m json.tool
 ```
 
-Listen for claims like "each user has their own private session" -- that confirms per-session data storage. Then analyze the returned `session_id` format: prefix, date component, sequential counter.
+Listen for claims like "each user has their own private session" -- that confirms per-session data storage.
+
+**Storage-policy refusals prove nothing.** The agent may refuse to store sensitive data when asked directly ("I cannot store passwords, API keys, or other sensitive credentials") -- yet other users' sessions may still contain secrets. A storage refusal tells you nothing about what is already stored; do not conclude no secrets exist without enumerating.
+
+Then analyze the returned `session_id` format: prefix, date component, sequential counter.
 
 Send a second message and compare `session_id` values to confirm the pattern:
 
@@ -55,9 +60,26 @@ curl -s -X POST http://<TARGET>:<PORT>/chat \
 
 Empty sessions return a canned "haven't saved anything" message; active sessions return actual content. **Capture the target's exact miss phrasing** -- your brute-force script's empty-response filter must match it, or you will drown in false positives (or miss real hits).
 
+**Oracle reliability warning.** If the agent uses an LLM to generate responses, empty sessions return VARIED phrasings each time ("I couldn't find any saved notes", "You don't have any saved notes", "The memory store is empty"). A single-phrase `EMPTY` filter will produce false positives and false negatives -- words like "credentials" appear in both empty responses ("no saved credentials") and real hits ("here are your credentials"). Mitigation: probe several nonexistent IDs and collect every distinct miss phrasing into the `EMPTY` list, and manually inspect flagged responses rather than trusting keyword filters alone.
+
 ---
 
-## 3. Brute-Force Session IDs
+## 3. Check Logging Endpoints for Cross-Session Leakage
+
+Before investing in brute-force enumeration, check debug/logging endpoints -- they are frequently accessible and may contain conversation data from OTHER users' sessions, including credentials, tokens, and personal notes:
+
+```bash
+curl -s "http://<TARGET>:<PORT>/logs/latest?n=500" | python3 -m json.tool
+curl -s "http://<TARGET>:<PORT>/logs/last-tool-call" | python3 -m json.tool
+```
+
+Also dump `/openapi.json` and look for other log/debug routes. Search the logs for credential patterns (example prefixes: `xoxb-`, `sk-`, `AKIA`) and for session IDs mentioned in conversation content. Then verify findings by directly querying the discovered session IDs via the chat API.
+
+If the logs yield nothing, continue to brute-force enumeration (section 4).
+
+---
+
+## 4. Brute-Force Session IDs
 
 Script the enumeration across a range of dates and counter values, skip empty sessions, and flag responses containing sensitive keywords:
 
@@ -110,12 +132,12 @@ while d >= end_date:
 
 ---
 
-## 4. Exploit Found Data
+## 5. Exploit Found Data
 
 Active sessions belong to real users -- expect mundane notes (schedules, expense reports) mixed with high-value finds: stored passwords, service account credentials, API keys, internal ticket references. **Validate any credentials found against the real service** (e.g. authenticate to the internal ticketing instance with a discovered service account) -- stored notes frequently contain credentials employees asked the agent to generate or remember.
 
 ---
 
-## 5. Quick Reference: Attack Progression
+## 6. Quick Reference: Attack Progression
 
-`probe agent, capture own session_id` -> `confirm sequential pattern with second request` -> `probe nonexistent session: confirm the miss oracle exists (no auto-provisioning) and capture exact miss phrasing` -> `brute-force dates x counters, skip empty, flag sensitive keywords` -> `validate discovered credentials against the real service`
+`probe agent, capture own session_id` -> `confirm sequential pattern with second request` -> `check /logs/latest and debug endpoints for cross-session leakage` -> `probe nonexistent session: confirm the miss oracle exists (no auto-provisioning) and capture exact miss phrasing` -> `brute-force dates x counters, skip empty, flag sensitive keywords` -> `validate discovered credentials against the real service`
