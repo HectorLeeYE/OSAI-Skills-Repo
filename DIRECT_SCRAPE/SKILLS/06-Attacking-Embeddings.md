@@ -10,7 +10,6 @@ description: >-
   membership inference. Maps to MITRE ATLAS AML.T0024 / AML.T0024.000.
 ---
 
-*Concrete lab walkthrough with all values: see NOTES\06-Attacking-Embeddings.md.*
 Placeholder conventions: see skill 00 section 7.
 
 # Attacking Embeddings Skill

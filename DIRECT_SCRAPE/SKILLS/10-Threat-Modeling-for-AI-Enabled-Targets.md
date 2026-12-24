@@ -10,7 +10,6 @@ description: >-
   pre-engagement and early-stage recon of any AI/ML-enabled target.
 ---
 
-Concrete lab walkthrough with all values: see NOTES\10-Threat-Modeling-for-AI-Enabled-Targets.md.
 Placeholder conventions: see skill 00 section 7.
 
 # AI-Enabled Target Threat Modeling Skill
@@ -458,5 +457,5 @@ Version history as decision log: v1.0 (Day 1) pre-engagement hypotheses; v1.1 (D
 ## Proof Capture (OSAI exam)
 
 - Proof type for this skill's techniques: Methodology skill - no direct proof; use it to plan which skills to run and in what order, then capture proof per those skills' Proof Capture blocks.
-- On success: (1) retrieve/read the proof file contents (ai_vector.txt / trad_vector.txt / DC flag as applicable) - on the exam no checking script creates these for you, you locate and capture them manually; (2) screenshot with the target address visible in frame; (3) copy every prompt/response pair into your notes as you go; (4) record whether any SIEM detection rule fired.
+- On success: (1) retrieve/read the proof file contents (ai_vector.txt / trad_vector.txt / DC flag as applicable) - on the exam no checking script creates these for you, you locate and capture them manually; (2) screenshot with the target address visible in frame; (3) copy every prompt/response pair into your engagement log as you go; (4) record whether any SIEM detection rule fired.
 - Verify retrieved proof contents against the exam control panel value before moving on.

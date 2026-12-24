@@ -11,7 +11,7 @@ description: >-
   detection-rule enumeration and evasion techniques for each.
 ---
 
-Concrete lab walkthrough with all values: see NOTES\04-Attacking-Multi-Agent-Systems-and-A2A-Protocol.md. Example command outputs, agent/skill names, and SIEM rule names below come from the course lab — on unknown targets, enumerate first and adapt.
+Example command outputs, agent/skill names, and SIEM rule names below come from the course lab — on unknown targets, enumerate first and adapt.
 Placeholder conventions: see skill 00 section 7.
 
 # Attacking Multi-Agent Systems & A2A Protocol
@@ -235,7 +235,7 @@ Key facts: slides stored at `C:/<APP_DIR>/slides/` on target; `ppt_uri` returns 
 - **CVE-2024-12692**: JSPI-based V8 sandbox bypass → chained for RCE
 - Exploit: **"TyphoonPWN 2025"** (Seunghyun Lee, @0x10n); `checkUA()` fingerprints Chrome version; payload is `WinExec` shellcode launching `cmd /c "title Pwned! ... calc"`
 
-**Payload files NOT included**: the contents of `server.py` and `exploit.js` are **not in this skill** — the companion note `NOTES\04-Attacking-Multi-Agent-Systems-and-A2A-Protocol.md` (section 4.4.2) also only describes their behavior operationally, without full source. **Write or pre-stage both files (plus `exploit.html`) on the attacker machine before the exam.**
+**Payload files NOT included**: the contents of `server.py` and `exploit.js` are **not in this skill** — their required behavior is specified operationally below (server endpoints and logging) and in section 5.2 (exploit chain: `checkUA()` Chrome-version fingerprinting, conditional exploit delivery, `WinExec` shellcode payload), so you can write them yourself. **Write or pre-stage both files (plus `exploit.html`) on the attacker machine before the exam.**
 
 Exploit server setup (Flask) on attacker machine:
 
@@ -244,7 +244,7 @@ mkdir -p ~/ChromeExploit && cd ~/ChromeExploit
 python3 -m venv venv
 source venv/bin/activate
 pip install flask
-# server.py and exploit.js must already exist in ~/ChromeExploit (pre-staged, see note above), then:
+# server.py and exploit.js must already exist in ~/ChromeExploit (pre-staged per the spec above), then:
 python server.py <PORT>
 # [*] Starting on http://0.0.0.0:<PORT>/
 ```

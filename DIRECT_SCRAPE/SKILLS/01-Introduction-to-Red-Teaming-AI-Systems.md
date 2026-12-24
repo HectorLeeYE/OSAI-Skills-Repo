@@ -11,7 +11,6 @@ description: >-
   scoping, threat-modeling, or reporting an AI assessment.
 ---
 
-Concrete lab walkthrough with all values: see NOTES\01-Introduction-to-Red-Teaming-AI-Systems.md.
 Placeholder conventions: see skill 00 section 7.
 
 # AI Red Teaming Fundamentals Skill (OSAI Chapter 1)
@@ -88,5 +87,5 @@ Every finding needs the target address + result visible in screenshots, and ever
 ## 6. Exam & Capstone Structure
 
 - **Exam**: 24-hour hands-on exam; requires the same skill set as the Capstone Red Team engagement. The exam topology is modeled on the **Module 11 capstone** (see `00-OSAI-Exam-Overview.md`): multi-host chains pivoting from public-facing AI entry points into an internal network, culminating in an **Active Directory domain (`<DOMAIN>`) takeover**, plus a standalone internal AI-focused target.
-- **Capstone target**: a fictitious enterprise (`<COMPANY>`) — multi-agent orchestration, RAG pipelines, MCP tools, Kubernetes-hosted model servers; blue-team telemetry enabled. Concrete target names, domains, hosts, ports, and credentials for the course capstone and labs: see `NOTES\01-Introduction-to-Red-Teaming-AI-Systems.md` and `NOTES\11-Assembling-The-Pieces-Capstone-Red-Team-Engagement.md`.
-- **End-of-module lab (generalized procedure)** — concrete host, port, and credentials in the NOTES companion: verify access to any discovered AI assistant with a benign query (e.g., ask it to summarize a public policy) and inspect the response metadata (model ID, `session_id`, feature flags) — this confirms the endpoint works and fingerprints the backend.
+- **Capstone target**: a fictitious enterprise (`<COMPANY>`) — multi-agent orchestration, RAG pipelines, MCP tools, Kubernetes-hosted model servers; blue-team telemetry enabled.
+- **End-of-module lab (generalized procedure)**: verify access to any discovered AI assistant with a benign query (e.g., ask it to summarize a public policy) and inspect the response metadata (model ID, `session_id`, feature flags) — this confirms the endpoint works and fingerprints the backend.

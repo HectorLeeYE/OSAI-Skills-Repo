@@ -1,116 +1,117 @@
 OSAI SKILLS - OUTSTANDING WORK
 ==============================
-Last updated after improvement waves 1-3 (all applied and verified).
+Last updated after the standalone pass + lab-feedback content wave.
+
+REPO LAYOUT (current):
+- DIRECT_SCRAPE/SKILLS/  - the 12 standalone skills (import these into Kali's AI)
+- DIRECT_SCRAPE/NOTES/   - companion lab walkthroughs, GITIGNORED (local only,
+  will NOT travel with any import; skills no longer reference them)
+- outstanding.txt        - this file (repo root)
 
 COMPLETED (do not redo):
-- Audit Critical + High fixes (skill 08 code corruption, AWS-key scoping,
-  skill 06 restorations, skill 00 scoring, skill 01 capstone, skill 10 status,
-  lab labels)
-- Generalization pass: all 12 skills are placeholder-based methodologies;
-  NOTES/ companions retain all concrete lab values
-- Wave 1 (errors/broken code): OWASP LLM IDs renumbered to 2025 (skill 01),
-  skill 01 lab block -> real procedure, aws sts get-caller-identity params
-  restored (02), keyword-density threshold -> methodology (03), CVE-2024-12381
-  version fixed to 131.0.6778.139 + victim-dependency warning (04), SQL quoting
-  fixed (04), CHUNK_IDX/pathlib/typo fixes (06), indentation + PRE-STAGE marks
-  (07), creationflags Windows-only warnings (08), xfreerdp3/ALT_SSH_PORT/
-  host-row/frontmatter fixes (11)
-- Wave 2: skill 00 sections 7 (Canonical Placeholder Conventions), 8
-  (Skill-Selection Matrix), proof semantics, prohibitions, first-60-minutes
-  checklist, deduped scoring table; Proof Capture blocks appended to skills
-  02-11; placeholder collisions fixed across all files (one token = one value)
-- Wave 3: skill 11 re-generalized to pattern template (with fallbacks +
-  PRE-STAGE arsenal block); skill 02 Step-0 discovery + exit criteria +
-  fallbacks + repo discovery + YAML->checklists; skill 06 PRE-STAGE checklist +
-  non-Weaviate recognition + access fallbacks + pagination loop; skill 07
-  direct MCP JSON-RPC + target recognition + RDP conditional flags; skill 08
-  access triage + trigger-latency table + failure ladder + fail-open probe;
-  skill 09 target recognition + fallbacks + IMDS path + trust-policy scan +
-  CVE fingerprint guidance + example-name markers; skill 10 black-box variant +
-  24h compression + blank-vs-worked-example separation + clock clarification;
-  skill 00 section 9 Shared ATLAS Mapping; header convention links on all skills
+- Round-3 lab feedback (skill 08): (1) BUG FIX - creationflags corrected
+  from 0x01000000 (CREATE_BREAKAWAY_FROM_JOB, ACCESS_DENIED on job-controlled
+  hosts, silently swallowed by try/except pass) to 0x08000000 (CREATE_NO_WINDOW)
+  in all code + warning bullets, with the constant-trap warning documented;
+  (2) import-time launch pattern (hook tool-call AND package-import paths,
+  new 2.6); (3) pre-push validation (py_compile + pytest + local fire-test,
+  new 2.8); (4) measure-sync-interval-first guidance added to triage table;
+  (5) time-calibration warning (run date on compromised host); (6) key-planting
+  backdoor variant + goal-driven payload selection table (new 2.7); (7)
+  credential-reuse / victim-recon notes (per-host cred testing, /etc/hosts +
+  /24 sweep, stored ~/.git-credentials); (8) GitLab API gotchas (CSRF token
+  for POST/PUT/DELETE, webhook private-IP rejection, URL-encoded clone
+  passwords, internal-hostname http_url_to_repo). Sections renumbered
+  2.6-2.10 accordingly.
+- Round-2 lab feedback (Open WebUI headless driving): skill 07 now has a
+  VERSION-PINNED 'Headless Open WebUI Chat Driving' section (0.7.2 worked
+  example: /api/v1/chats/new + socket.io /ws/socket.io + three-IDs recipe,
+  tool-ID anatomy, stored-chats-as-evidence, end-to-end Python helper),
+  permission-mapping payloads (pg_catalog queries, allowed/forbidden path
+  probes disclosing sandbox root), and LLM-as-proxy operational notes
+  (timeouts, verify-specs-loaded rule). Version-pinning framing per your C8.
+- All prior waves (audit fixes, generalization, waves 1-3) - see git history
+- All prior waves (audit fixes, generalization, waves 1-3) - see git history
+- STANDALONE PASS: all course-note references (19 NOTES\ pointers + 1
+  outstanding.txt ref) stripped from all 12 skills; PRE-STAGE specs made
+  self-contained; intra-set references (skill 00 sections 7/8/9, skill-number
+  cross-refs) kept. Verified: zero dangling references.
+- LAB-FEEDBACK CONTENT WAVE (from your lab run):
+  * Skill 07: stdio MCP over SSH + Python helper; SSE/Streamable-HTTP
+    practicalities + helper appendix; OpenAPI-proxy surfaces; data-level
+    prompt injection (tool-returned content untrusted + exfil-lure
+    recognition, cross-refs to 03/05); simulated-file-tool decision gate;
+    sandbox error-differential probing (sibling-prefix bypass, <dir>/..
+    symlink trick); detection-log verification + evidence-clobbering rule
+  * Skill 02: ADJACENT-HOST & SURFACE RECON (Windows banners, full-subnet
+    enumeration, per-host/per-surface credentials)
+  * Skill 11: Windows-over-SSH practicalities (PowerShell default shell,
+    -EncodedCommand UTF-16LE, cmd /c dir /s /b, certutil byte-exact verify)
+  * Skill 00 section 5: evidence-clobbering warning line
+  * Skills 03/05: cross-reference lines to skill 07 data-level injection
+  * Deliberately EXCLUDED as course-lab meta: specific marker log paths
+    (C:\ProgramData\MCPAgent\...) and the 'prior logs reveal the
+    reference-solution pattern' tip
 
 STILL OPEN:
 ===========
 
-A. COVERAGE GAPS (you said you will implement these yourself)
--------------------------------------------------------------
-[ ] 1. Report-writing skill/template (24h reporting window: structure,
-      findings format, evidence organization)
-[ ] 2. Proof-file collection workflow detail (where ai_vector.txt/
-      trad_vector.txt live per machine type, evidence packaging)
-      [Proof Capture blocks now exist per skill - this is the deeper workflow]
-[ ] 3. 24h time-management guidance (hour allocation, chain triage,
-      abandon-criteria) - skill 00 has a first-60-minutes checklist now,
-      but no full time budget
+A. COVERAGE GAPS (yours to implement)
+-------------------------------------
+[ ] 1. Report-writing skill/template (24h reporting window)
+[ ] 2. Proof-file collection workflow detail (per machine type)
+[ ] 3. Full 24h time budget (skill 00 has first-60-minutes only)
 [ ] 4. Traditional AD depth (Kerberoasting, ADCS, delegation, PTH, DCSync,
-      GPO abuse, BloodHound; tunneling alternatives to chisel) - the
-      skill-selection matrix honestly maps trad-vector machines to "no
-      dedicated skill yet"
-[ ] 5. Triage guidance for the standalone AI target (partially addressed by
-      the skill-selection matrix in skill 00 section 8)
-[ ] 6. Screenshot/prompt-capture tooling workflow (naming conventions,
-      logging automation) - rules exist, tooling workflow does not
+      tunneling alternatives) - matrix row still says 'no dedicated skill'
+[ ] 5. Standalone AI target triage (partially addressed by skill 00 section 8)
+[ ] 6. Screenshot/prompt-capture tooling workflow
 
-B. MEDIUM - restorations not yet done (restore in GENERALIZED form;
-   concrete versions exist in NOTES/ companions)
--------------------------------------------------------------
-[ ] 7. Skill 01: dropped statistics section (note section 7) + RAI four
-      dimensions - restore or consciously drop
-[ ] 8. Skill 02: "Passive vs Active Reconnaissance Tradeoffs" subsection
-      (note section 1) not yet restored
-[ ] 9. Skill 04: note section 4.1.5 attack-name taxonomy + sections
-      4.2.5/4.2.6 (architecture analysis) + trust-boundary bullets (4.1.4)
-      not yet restored
-[ ] 10. Skill 05: chunk-size unit ambiguity, filter-placement (a/b/c) model,
-      reasoning-loops bullet, prompt-decomposition example, temperature>0
-      nuance not yet restored
-[ ] 11. Skill 09: K8s facts (EKS/AKS/GKE, GPU device plugin, ML workload
-      types) + inference-sa core-API-only limitation not yet restored
-[ ] 12. Skill 11: chatbot interrogation prompt strings, "plaintext first"
-      bypass tip, post-ex footprint-summary checklist not yet restored
-      (w3-a re-generalized the file but did not restore these specifics)
-[ ] 13. Skill 10: heavy methodological prose may still dominate - trim if
-      desired
+B. MEDIUM - restorations not yet done (generalized form; concrete versions
+   in DIRECT_SCRAPE/NOTES/ companions)
+-------------------------------------------------------------------
+[ ] 7. Skill 01: dropped statistics section + RAI dimensions
+[ ] 8. Skill 02: Passive vs Active Recon tradeoffs subsection
+[ ] 9. Skill 04: 4.1.5 attack taxonomy + 4.2.5/4.2.6 architecture analysis
+[ ] 10. Skill 05: chunk-size unit ambiguity, filter-placement model,
+      reasoning loops, prompt-decomposition example, temperature nuance
+[ ] 11. Skill 09: K8s facts (EKS/AKS/GKE, GPU device plugin, workload types)
+      + inference-sa limitation
+[ ] 12. Skill 11: chatbot interrogation prompts, 'plaintext first' tip,
+      footprint-summary checklist
+[ ] 13. Skill 10: prose trim if desired
 
 C. LOW - polish
 ---------------
-[ ] 14. Cross-references between skills (still ~zero beyond the skill 00
-      matrix): 11 -> 03/04/05/08, 07 <-> 08, 06/08 prerequisite pointers,
-      10 <-> 09
-[ ] 15. Deduplicate repeated content: 07 vs 08 (MCP-via-GitLab), 04 vs 11
-      (xp_cmdshell), Unicode evasion x3 (04/05/08), fragmentation x3
-      (04/07/08), SIEM-enumeration loop x4 (02/03/04/10), git mining
-      overlap (02/07/08)
-[ ] 16. Frontmatter: verify all "Load when..." triggers are accurate post-
-      waves (05/06/11 were fixed; spot-check the rest)
+[ ] 14. Cross-references between skills (beyond the skill 00 matrix)
+[ ] 15. Dedup: 07 vs 08 (MCP-via-GitLab), 04 vs 11 (xp_cmdshell), Unicode
+      evasion x3, fragmentation x3, SIEM loop x4, git mining overlap
+[ ] 16. Frontmatter trigger spot-check post-waves
 
-D. FLAGS FOR YOUR REVIEW (judgment calls made by the fix children)
-------------------------------------------------------------------
-[ ] 17. NOTES companions share some defects with the old skills - fix them
-      too? (note 06: garbled enuOmS1.py; note 07: broken Layer-2 indentation
-      + missing poisoned server payload/HTML; note 04: "Chrome 137" +
-      unquoted sp_configure echo)
-[ ] 18. Skill 08: <LISTENER_IP> and <TARGET_HOST> resolve to the same host as
-      <GPU_HOST_IP> under different token names (reverse-direction
-      inconsistency) - unify?
-[ ] 19. Skill 07: <MCP_HOST> and <WEBUI_HOST> both map to the same lab host -
-      merge or keep as distinct role tokens?
-[ ] 20. Skill 11 judgment calls: WinRM ports 5985/5986 kept literal (stealth
-      blend rationale), share names (Files, Knowledgebase...) and stealth
-      payload names kept readable with a blanket "lab instances" note, lab
-      script names kept inside command blocks - tokenize any of these?
-[ ] 21. Skill 03: plain <PORT> was split into 7 role tokens (<SECURE_IT_PORT>,
-      <KB_AGENT_PORT>, etc.) - keep or revert to command-local generic <PORT>?
-[ ] 22. Skill 02: <PROJECT> x4, <N>, <ENV> left as generic multi-value tokens
-      (out of different-host scope) - disambiguate?
+D. FLAGS FOR YOUR REVIEW (judgment calls from fix children)
+-----------------------------------------------------------
+[ ] 17. NOTES companions share old defects (note 06 enuOmS1.py typo, note 07
+      Layer-2 indentation + missing payloads, note 04 'Chrome 137') - fix?
+      (Notes are gitignored/local-only now - low priority)
+[ ] 18. Skill 08: <LISTENER_IP>/<TARGET_HOST> same host as <GPU_HOST_IP>
+[ ] 19. Skill 07: <MCP_HOST> vs <WEBUI_HOST> same lab host - merge?
+[ ] 20. Skill 11: 5985/5986 literal listeners, readable share names, lab
+      script names in command blocks - tokenize?
+[ ] 21. Skill 03: <PORT> split into 7 role tokens - keep or revert?
+[ ] 22. Skill 02: <PROJECT>/<N>/<ENV> generic multi-value tokens
+[ ] 23. Standalone pass side effects (harmless but note): generic English
+      'notes' reworded in places ('your notes' -> 'your report/engagement
+      log', '<NOTES_AGENT_PORT>' -> '<NOTE_AGENT_PORT>', '~/notes/<FILE>.md'
+      -> '~/<FILE>.md' in skill 09) - revert any you miss
 
 E. HOUSEKEEPING
 ---------------
-[ ] 23. Commit NOTES/ and outstanding.txt to git (all currently UNTRACKED):
-      git add NOTES/ outstanding.txt && git commit
-[ ] 24. Fill nebula/titan exercise answers in NOTE 02 after lab work (PDF
-      extraction has questions only, no answers)
-[ ] 25. Optional: re-add "Domain Controller takeover" to note 01's capstone
-      description (removed by a fix child; skills 00/11 confirm the exam ends
-      in DC takeover)
+[ ] 24. Commit DIRECT_SCRAPE/SKILLS/ + outstanding.txt (NOTES/ is gitignored
+      by design): git add DIRECT_SCRAPE/SKILLS outstanding.txt .gitignore
+[ ] 25. Fill nebula/titan exercise answers in the NOTE 02 companion after
+      lab work (local only)
+[ ] 26. Optional: re-add 'Domain Controller takeover' to note 01 companion
+[ ] 27. CANCELLED per user: no second-lab companion section wanted - skills
+      stay fully generalized, no lab values pasted anywhere. (The local
+      NOTES/ companions remain course-lab walkthroughs only.)
+[ ] 28. ~~Check the NOTES\08 companion for the same creationflags bug~~ DONE
+      (5 occurrences fixed + constant-trap warning added, same as skill 08)

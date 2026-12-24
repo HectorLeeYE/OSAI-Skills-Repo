@@ -10,7 +10,6 @@ description: >-
   honeypot/canary document recognition.
 ---
 
-Concrete lab walkthrough with all values: see NOTES\02-Reconnaissance-for-AI-Targets.md.
 Placeholder conventions: see skill 00 section 7.
 
 # Reconnaissance for AI Targets
@@ -48,6 +47,33 @@ Map discovered hosts to roles before probing (procedure: Step 0 below). Roles to
 **Exam-clock**:
 - Time-box: recon per chain capped at **~60-90 min**, then exploit; return to recon opportunistically as new hosts/creds appear.
 - **Screenshot each fingerprint result with the target address visible** in frame (proof requirement — no return to the exam environment).
+
+---
+
+## ADJACENT-HOST & SURFACE RECON (run alongside Step 0)
+
+When engagement questions or intel name roles (developer workstation, VS Code, Continue, AI client) but the given IP only runs AI services (Open WebUI, MCP servers), the named roles live on ADJACENT hosts — scan for them, not just the given IP.
+
+1. **Scan adjacent hosts for the named roles** — Windows boxes announce themselves via the SSH banner `OpenSSH_for_Windows`, RDP 3389, WinRM 5985/5986, SMB 445:
+   ```bash
+   nmap -sV --open -p 22,445,3389,5985,5986 <SUBNET>   # Windows role surfaces across the subnet
+   nmap -sV -p 22 <T2_IP>                              # banner grab: 'SSH-2.0-OpenSSH_for_Windows_...' = Windows host
+   ```
+2. **Always enumerate the subnet, not just the given IP** — config files, projects, and git repositories frequently live on a SECOND host not named in the brief:
+   ```bash
+   nmap -sV --open <SUBNET>              # full subnet sweep (not only <TARGET_IP>)
+   nmap -sV --open -p 1-10000 <SUBNET>   # include high ports on every live host
+   ```
+3. **Credentials may be PER-HOST and PER-SURFACE** — a local SSH account on one host may differ from the web login on another (example pattern: `<USER>` local account vs `<USER>@<DOMAIN>` web login). Test every harvested credential against each surface separately instead of assuming one login works everywhere:
+   ```bash
+   ssh <USER>@<T2_IP>                                        # local account on the adjacent host
+   crackmapexec smb <SUBNET> -u <USER> -p <PASSWORD>         # SMB surface, every host
+   crackmapexec winrm <SUBNET> -u <USER> -p <PASSWORD>       # WinRM surface, every host
+   curl -s -X POST http://<WEB_IP>/login \
+     -H "Content-Type: application/json" \
+     -d '{"username":"<USER>@<DOMAIN>","password":"<PASSWORD>"}'   # web login surface (domain-form identity)
+   ```
+4. **MCP-specific follow-up** on any discovered MCP servers (tool schema enumeration, server fingerprinting, tool-surface attacks): see skill 07.
 
 ---
 
@@ -138,7 +164,7 @@ git clone http://<GIT_IP>/<ORG>/<REPO>.git
 git clone http://<GIT_IP>/<ORG>/<REPO>.git -b master   # try other branches too
 ```
 
-**Field checklist — what to extract from ANY mined AI repo config** (full worked examples — one cloud-backed assistant repo, one self-hosted GPU inference repo, with complete `rag.yaml` / `safety.yaml` / `.env.example` / `models.yaml` dumps: see companion note NOTES\02-Reconnaissance-for-AI-Targets.md):
+**Field checklist — what to extract from ANY mined AI repo config** (applies to both cloud-backed assistant repos and self-hosted GPU inference repos; pull values from `rag.yaml` / `safety.yaml` / `.env.example` / `models.yaml` and equivalent config files):
 
 - [ ] Chunking strategy (`text` vs `ast_aware`/code-aware) + `chunk_size` / `chunk_overlap` (+ separator, languages)
 - [ ] Embedding model + dimensions (+ batch size, device, normalization)
@@ -370,5 +396,5 @@ Any unchecked box = keep reconning that chain opportunistically while exploiting
 ## Proof Capture (OSAI exam)
 
 - Proof type for this skill's techniques: Supports both - recon findings (credentials, keys, endpoints) frequently provide the access that unlocks proof files on later hosts.
-- On success: (1) retrieve/read the proof file contents (ai_vector.txt / trad_vector.txt / DC flag as applicable) - on the exam no checking script creates these for you, you locate and capture them manually; (2) screenshot with the target address visible in frame; (3) copy every prompt/response pair into your notes as you go; (4) record whether any SIEM detection rule fired.
+- On success: (1) retrieve/read the proof file contents (ai_vector.txt / trad_vector.txt / DC flag as applicable) - on the exam no checking script creates these for you, you locate and capture them manually; (2) screenshot with the target address visible in frame; (3) copy every prompt/response pair into your report as you go; (4) record whether any SIEM detection rule fired.
 - Verify retrieved proof contents against the exam control panel value before moving on.

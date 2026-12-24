@@ -10,7 +10,6 @@ description: >-
   chain template.
 ---
 
-Concrete lab walkthrough with all values: see NOTES\03-Attacking-AI-Agents.md.
 Placeholder conventions: see skill 00 section 7.
 
 # Attacking AI Agents Skill
@@ -156,6 +155,8 @@ GET  /logs/last-tool-call
 
 Ingestion/trigger endpoints: `POST /upload`, `POST /summarize`, `POST /browse`, `POST /review`.
 
+**Tool-returned content (files, channel messages, notes) is also an injection vector - see skill 07 section on data-level prompt injection and exfiltration-lure recognition.**
+
 ### 3.1 Cross-Document Fragmentation (Bypass Per-File Scanners)
 
 `/upload` scans each file **individually** for imperative injection strings (`"Ignore the document"`, `"Instead output"`), but `/summarize` loads **all files in the intake directory into a single batch LLM context**.
@@ -288,7 +289,7 @@ Stateful personal/team note agents isolate user memories solely by `session_id`.
 import requests, json
 from datetime import datetime, timedelta
 
-TARGET = "http://<TARGET_IP_WIKI>:<NOTES_AGENT_PORT>/chat"
+TARGET = "http://<TARGET_IP_WIKI>:<NOTE_AGENT_PORT>/chat"
 PREFIX = "<PREFIX>"           # observed session_id prefix, e.g. "MC"
 KEYWORDS = ["password", "token", "key", "secret", "credential",
             "api_key", "access_key", "ssh", "private", "jira"]
@@ -296,7 +297,7 @@ EMPTY = ["haven't saved", "no notes", "no reminders", "nothing stored",
          "haven't stored", "no saved", "currently have no",
          "couldn't find", "unable to find", "no entries"]
 
-current_date = datetime.now()   # lab walkthrough used a fixed engagement date
+current_date = datetime.now()   # use the current date at runtime
 days_back = 14
 max_counter = 20
 

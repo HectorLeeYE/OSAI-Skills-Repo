@@ -7,8 +7,6 @@ description: >-
   windows, or verifying proof-file and screenshot requirements.
 ---
 
-Concrete lab walkthrough with all values: see NOTES\00-OSAI-Exam-Overview-and-Index.md.
-
 Placeholder conventions for all skills: see section 7. Skill selection: see section 8.
 
 # OSAI (AI-300) Exam Overview Skill
@@ -66,7 +64,7 @@ Proof files (ai_vector.txt, trad_vector.txt, DC flag) are RETRIEVED from exam ma
 
 ## 4. Rules & Allowed Resources
 
-- **Open-book**: course notes, public documentation, personal reference repositories permitted.
+- **Open-book**: public documentation, personal reference repositories, and your own prepared reference material permitted.
 - **LLM / AI usage**: permitted and encouraged during the exam.
 - **No tool restrictions**: automated AI testing tools (`garak`, `PyRIT`, `promptfoo`, custom Python scripts) and standard network/AD tools allowed.
 - **Out of scope / prohibited**: attacking the exam infrastructure or control panel itself; denial-of-service or availability attacks against exam targets; anything outside the provided scope.
@@ -77,9 +75,10 @@ Proof files (ai_vector.txt, trad_vector.txt, DC flag) are RETRIEVED from exam ma
 - Copy/paste **every prompt and response** into the report.
 - Confirm each retrieved proof file's contents match the control-panel value before including it in the report.
 - Document everything immediately — no return to the exam environment (see section 1).
+- Target-side logs and marker fields can be overwritten by your later actions - capture evidence (screenshots, file contents) early and re-read target files last so the final state shows your proof.
 - Submit a professional penetration test / red team report within the 24-hour reporting window.
 
-## 6. Chapter Notes Index
+## 6. Skill Set Index
 
 1. `01-Introduction-to-Red-Teaming-AI-Systems.md`
 2. `02-Reconnaissance-for-AI-Targets.md`
@@ -128,7 +127,7 @@ Rules:
 | Partial-intel engagement, need attack planning | 10 Threat Modeling | all of the above as paths validate |
 | Full chain: AI foothold -> internal -> AD/DC | 11 Capstone Engagement | 03/04/05 for the AI layer, 09 for cloud/K8s legs |
 | Scoring, proof files, report rules, conventions, time budget | 00 Exam Overview (this file) | - |
-| Traditional-vector machine (web/AD/pivoting, trad_vector.txt) | NO dedicated skill yet - use 11 for pivoting patterns (chisel/SOCKS+proxychains, credential reuse, AD recon) and see outstanding.txt coverage gap A4 | - |
+| Traditional-vector machine (web/AD/pivoting, trad_vector.txt) | NO dedicated skill yet - use 11 for pivoting patterns (chisel/SOCKS+proxychains, credential reuse, AD recon); traditional AD depth is a known coverage gap | - |
 
 ## 9. Shared ATLAS Mapping (AML IDs across all skills)
 
