@@ -1,0 +1,21 @@
+services:
+  osai-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: osai-mission-control
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8080}:8080"
+    volumes:
+      - "${HOST_SHARED_DIR:-./sample-workspace}:/workspace"
+    environment:
+      - WORKSPACE_DIR=/workspace
+      - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-1.5}
+      - IDLE_THRESHOLD_MINUTES=${IDLE_THRESHOLD_MINUTES:-5}
+      - LOOP_THRESHOLD_COUNT=${LOOP_THRESHOLD_COUNT:-4}
+      - OBSERVER_MODE=${OBSERVER_MODE:-deterministic}
+      - OBSERVER_BASE_URL=${OBSERVER_BASE_URL:-https://api.deepseek.com/v1}
+      - OBSERVER_API_KEY=${OBSERVER_API_KEY:-}
+      - OBSERVER_MODEL=${OBSERVER_MODEL:-deepseek-chat}
+      - OBSERVER_CLI_CMD=${OBSERVER_CLI_CMD:-}
+    restart: unless-stopped

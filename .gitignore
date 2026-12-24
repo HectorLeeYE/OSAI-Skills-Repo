@@ -1,1 +1,14 @@
 /DIRECT_SCRAPE/NOTES
+
+# OSAI Dashboard private exam data & build artifacts
+.dashboard/
+targets.txt
+frontend-design/.env
+frontend-design/frontend/node_modules/
+frontend-design/frontend/dist/
+frontend-design/.venv/
+frontend-design/sample-workspace/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+

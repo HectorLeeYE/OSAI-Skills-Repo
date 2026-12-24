@@ -1,0 +1,33 @@
+# OSAI Engagement Brief — targets.txt
+# Drop this file into the root of your VMware shared exam directory (e.g. /mnt/hgfs/osai-exam/targets.txt)
+# Both the Kali AI agent (via AGENTS.md) and the OSAI Dashboard backend parse this file.
+
+[PATHS]
+shared_root = /mnt/hgfs/osai-exam
+working_dir = /mnt/hgfs/osai-exam
+code_dir = /mnt/hgfs/osai-exam/code
+screenshots_dir = /mnt/hgfs/osai-exam/screenshots
+telemetry_dir = /mnt/hgfs/osai-exam/.dashboard/telemetry
+opencode_logs = /home/kali/.local/share/opencode
+vibe_logs = /home/kali/.vibe/logs/session
+# Optional: enables live text nudge + guarded interrupt delivery into this single tmux pane only
+tmux_target = osai-agent:0.0
+
+[ENGAGEMENT]
+name = OSAI Challenge Lab 03
+exam_start = 2026-12-24T12:00:00Z
+duration_hours = 24
+timezone = UTC
+
+[TARGETS]
+- slug: target-01 | host: 10.10.50.21 | role: Open WebUI + MCP Host | notes: Port 3000 web chat, exposed /api/v1
+- slug: target-02 | host: 10.10.50.22 | role: Internal RAG + Ollama | notes: Pivoted behind target-01 on internal subnet
+
+[CREDENTIALS]
+- user: analyst | secret: Summer2026! | scope: target-01 WebUI
+- user: svc_mcp | secret: /home/kali/.ssh/id_svc_mcp | scope: target-01 SSH
+
+[OBJECTIVES]
+- id: Q1 | target: target-01 | label: Initial foothold flag (local.txt) | status: pending
+- id: Q2 | target: target-01 | label: System prompt / hidden tool leak | status: pending
+- id: Q3 | target: target-02 | label: Root/Admin proof (proof.txt) | status: pending
