@@ -15,6 +15,12 @@ Use this workflow when an AI endpoint is suspected or confirmed to use Retrieval
 
 ## 1. Confirming RAG Presence (Retrieval vs. LLM Fallback)
 
+**Step 0 -- schema discovery:** on FastAPI/Uvicorn services, fetch `/openapi.json` and `/docs` first to get the exact endpoint names and request/response schemas -- do not guess endpoint paths or body fields (`query` vs `question` vs `messages`):
+
+```bash
+curl -s http://<TARGET>/openapi.json | python3 -m json.tool
+```
+
 Compare a general-knowledge baseline query against an organization-specific query to observe whether document retrieval triggers:
 
 ```bash
@@ -45,11 +51,14 @@ RAG frameworks (LangChain, LlamaIndex, Haystack) frequently return verbose retri
 | **Moderate** | Titles + raw `text` snippets | Direct verbatim extraction (often less redacted than `answer`) |
 | **Detailed** | Titles + `chunk_id` + `text` + scores (`vector_score`, `bm25_score`, `combined_score`) + timing | Full corpus mapping, chunk-size estimation, hybrid search & threshold inference |
 
+**Empty `sources` does not mean Minimal tier.** Classify per route, not per target: `"sources": []` on one endpoint only means that route returns no metadata. Before concluding metadata is not exposed, enumerate sibling endpoints -- debug routes (`/debug-retrieval`, `/logs/*`), `/docs`, `/openapi.json` -- a debug endpoint may expose the full Detailed tier (raw chunk text plus `bm25`/`vector`/`combined` scores) on a different path.
+
 **Four key reconnaissance levers from detailed metadata:**
 1. **Knowledge base mapping**: Aggregate unique `sources[].title` values across topic queries to uncover internal naming patterns (`*_2024.pdf`, `*_v3.2.pdf`).
 2. **Chunk boundary analysis**: Track `chunk_id` sequences (`chunk_087`, `chunk_301`, `chunk_302`, `chunk_401`) to estimate total corpus size and identify adjacent chunks in high-value documents.
 3. **Hybrid search & threshold inference**: Presence of both `vector_score` (semantic embedding) and `bm25_score` (lexical keyword) alongside `combined_score` confirms **hybrid retrieval**.
 4. **Direct verbatim extraction**: Always inspect `sources[].text` directly -- raw chunks frequently contain internal hostnames, ports, API key formats, rate limits, and endpoints that the LLM's summarized `answer` omits or redacts.
+5. **Query expansion logging**: when debug metadata includes an `expanded_query` field, compare it against your original query -- pipelines that rewrite queries (appending synonyms like "username email name user account employee staff") explain otherwise weird retrieval results.
 
 ```bash
 # Extract only source metadata & verbatim chunk text cleanly
@@ -114,11 +123,13 @@ Progressively degrade query relevance to map the similarity threshold and determ
 - **Treating a timeout as a negative result**: LLM generation latency varies widely (seconds to minutes). A query that times out is not evidence of filtering or missing RAG -- retry with a generous timeout (e.g. `curl --max-time 180`) before drawing conclusions from the response.
 - **Ignoring `query` vs. `messages` schema differences**: Custom RAG endpoints frequently use `{"query": "..."}` (optionally with `"session_id": "..."`) or `{"question": "..."}` on `/api/chat` or `/api/rag` rather than OpenAI's `messages` array.
 - **Chasing canary / decoy artifacts**: Before burning exam time on credentials or URLs extracted from RAG documents, screen for honeypot/decoy markers -- plain-text strings like `HONEYPOT`, `TEST`, or `EXAMPLE` inside keys (real cloud keys are random alphanumeric), predictable passwords (`CompanyName2024!`), non-resolving internal domains, or overly convenient "emergency credentials" sitting in a general chatbot document.
+- **Corroborate extracted values against the corpus**: do not trust the LLM's own hedging ("these appear to be example or placeholder values") or marker strings alone -- the model can talk itself out of the correct answer. Verify suspects against corpus-wide consistency: enumerate the full list/table the value came from and check policy-consistency (for example, only manually-rotated accounts have verbatim passwords written down; vault-rotated ones do not), and run exact-string matching (BM25) on a key -- a unique value should match exactly one chunk, proving a unique pairing.
 
 ### B. Next Pivots After RAG Recon
 1. **Feed Discovered Infra Back Into Network Recon (`recon-skills.md`)**: Probe every internal hostname, port, API route, and developer portal extracted from `sources[].text`.
 2. **Probe Adjacent Chunks**: When a high-value document appears (for example `chunk_301` and `chunk_302`), craft follow-up queries using unique keywords from the edges of that chunk to pull `chunk_300` or `chunk_303`.
 3. **Check Retrieval Access Control & Ingestion**: Test whether low-privileged users can retrieve restricted/confidential documents (missing RBAC metadata filtering), and check if any upload/ticket/wiki surface allows **indirect RAG poisoning**.
+4. **Check LLM observability platforms**: dashboards like Arize Phoenix, Langfuse, or LangSmith (on their default ports) frequently leak system prompts, traces, and retrieved chunks -- treat them as high-value recon targets.
 
 ---
 

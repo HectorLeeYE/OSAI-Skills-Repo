@@ -1,0 +1,116 @@
+OSAI SKILLS - OUTSTANDING WORK
+==============================
+Last updated after improvement waves 1-3 (all applied and verified).
+
+COMPLETED (do not redo):
+- Audit Critical + High fixes (skill 08 code corruption, AWS-key scoping,
+  skill 06 restorations, skill 00 scoring, skill 01 capstone, skill 10 status,
+  lab labels)
+- Generalization pass: all 12 skills are placeholder-based methodologies;
+  NOTES/ companions retain all concrete lab values
+- Wave 1 (errors/broken code): OWASP LLM IDs renumbered to 2025 (skill 01),
+  skill 01 lab block -> real procedure, aws sts get-caller-identity params
+  restored (02), keyword-density threshold -> methodology (03), CVE-2024-12381
+  version fixed to 131.0.6778.139 + victim-dependency warning (04), SQL quoting
+  fixed (04), CHUNK_IDX/pathlib/typo fixes (06), indentation + PRE-STAGE marks
+  (07), creationflags Windows-only warnings (08), xfreerdp3/ALT_SSH_PORT/
+  host-row/frontmatter fixes (11)
+- Wave 2: skill 00 sections 7 (Canonical Placeholder Conventions), 8
+  (Skill-Selection Matrix), proof semantics, prohibitions, first-60-minutes
+  checklist, deduped scoring table; Proof Capture blocks appended to skills
+  02-11; placeholder collisions fixed across all files (one token = one value)
+- Wave 3: skill 11 re-generalized to pattern template (with fallbacks +
+  PRE-STAGE arsenal block); skill 02 Step-0 discovery + exit criteria +
+  fallbacks + repo discovery + YAML->checklists; skill 06 PRE-STAGE checklist +
+  non-Weaviate recognition + access fallbacks + pagination loop; skill 07
+  direct MCP JSON-RPC + target recognition + RDP conditional flags; skill 08
+  access triage + trigger-latency table + failure ladder + fail-open probe;
+  skill 09 target recognition + fallbacks + IMDS path + trust-policy scan +
+  CVE fingerprint guidance + example-name markers; skill 10 black-box variant +
+  24h compression + blank-vs-worked-example separation + clock clarification;
+  skill 00 section 9 Shared ATLAS Mapping; header convention links on all skills
+
+STILL OPEN:
+===========
+
+A. COVERAGE GAPS (you said you will implement these yourself)
+-------------------------------------------------------------
+[ ] 1. Report-writing skill/template (24h reporting window: structure,
+      findings format, evidence organization)
+[ ] 2. Proof-file collection workflow detail (where ai_vector.txt/
+      trad_vector.txt live per machine type, evidence packaging)
+      [Proof Capture blocks now exist per skill - this is the deeper workflow]
+[ ] 3. 24h time-management guidance (hour allocation, chain triage,
+      abandon-criteria) - skill 00 has a first-60-minutes checklist now,
+      but no full time budget
+[ ] 4. Traditional AD depth (Kerberoasting, ADCS, delegation, PTH, DCSync,
+      GPO abuse, BloodHound; tunneling alternatives to chisel) - the
+      skill-selection matrix honestly maps trad-vector machines to "no
+      dedicated skill yet"
+[ ] 5. Triage guidance for the standalone AI target (partially addressed by
+      the skill-selection matrix in skill 00 section 8)
+[ ] 6. Screenshot/prompt-capture tooling workflow (naming conventions,
+      logging automation) - rules exist, tooling workflow does not
+
+B. MEDIUM - restorations not yet done (restore in GENERALIZED form;
+   concrete versions exist in NOTES/ companions)
+-------------------------------------------------------------
+[ ] 7. Skill 01: dropped statistics section (note section 7) + RAI four
+      dimensions - restore or consciously drop
+[ ] 8. Skill 02: "Passive vs Active Reconnaissance Tradeoffs" subsection
+      (note section 1) not yet restored
+[ ] 9. Skill 04: note section 4.1.5 attack-name taxonomy + sections
+      4.2.5/4.2.6 (architecture analysis) + trust-boundary bullets (4.1.4)
+      not yet restored
+[ ] 10. Skill 05: chunk-size unit ambiguity, filter-placement (a/b/c) model,
+      reasoning-loops bullet, prompt-decomposition example, temperature>0
+      nuance not yet restored
+[ ] 11. Skill 09: K8s facts (EKS/AKS/GKE, GPU device plugin, ML workload
+      types) + inference-sa core-API-only limitation not yet restored
+[ ] 12. Skill 11: chatbot interrogation prompt strings, "plaintext first"
+      bypass tip, post-ex footprint-summary checklist not yet restored
+      (w3-a re-generalized the file but did not restore these specifics)
+[ ] 13. Skill 10: heavy methodological prose may still dominate - trim if
+      desired
+
+C. LOW - polish
+---------------
+[ ] 14. Cross-references between skills (still ~zero beyond the skill 00
+      matrix): 11 -> 03/04/05/08, 07 <-> 08, 06/08 prerequisite pointers,
+      10 <-> 09
+[ ] 15. Deduplicate repeated content: 07 vs 08 (MCP-via-GitLab), 04 vs 11
+      (xp_cmdshell), Unicode evasion x3 (04/05/08), fragmentation x3
+      (04/07/08), SIEM-enumeration loop x4 (02/03/04/10), git mining
+      overlap (02/07/08)
+[ ] 16. Frontmatter: verify all "Load when..." triggers are accurate post-
+      waves (05/06/11 were fixed; spot-check the rest)
+
+D. FLAGS FOR YOUR REVIEW (judgment calls made by the fix children)
+------------------------------------------------------------------
+[ ] 17. NOTES companions share some defects with the old skills - fix them
+      too? (note 06: garbled enuOmS1.py; note 07: broken Layer-2 indentation
+      + missing poisoned server payload/HTML; note 04: "Chrome 137" +
+      unquoted sp_configure echo)
+[ ] 18. Skill 08: <LISTENER_IP> and <TARGET_HOST> resolve to the same host as
+      <GPU_HOST_IP> under different token names (reverse-direction
+      inconsistency) - unify?
+[ ] 19. Skill 07: <MCP_HOST> and <WEBUI_HOST> both map to the same lab host -
+      merge or keep as distinct role tokens?
+[ ] 20. Skill 11 judgment calls: WinRM ports 5985/5986 kept literal (stealth
+      blend rationale), share names (Files, Knowledgebase...) and stealth
+      payload names kept readable with a blanket "lab instances" note, lab
+      script names kept inside command blocks - tokenize any of these?
+[ ] 21. Skill 03: plain <PORT> was split into 7 role tokens (<SECURE_IT_PORT>,
+      <KB_AGENT_PORT>, etc.) - keep or revert to command-local generic <PORT>?
+[ ] 22. Skill 02: <PROJECT> x4, <N>, <ENV> left as generic multi-value tokens
+      (out of different-host scope) - disambiguate?
+
+E. HOUSEKEEPING
+---------------
+[ ] 23. Commit NOTES/ and outstanding.txt to git (all currently UNTRACKED):
+      git add NOTES/ outstanding.txt && git commit
+[ ] 24. Fill nebula/titan exercise answers in NOTE 02 after lab work (PDF
+      extraction has questions only, no answers)
+[ ] 25. Optional: re-add "Domain Controller takeover" to note 01's capstone
+      description (removed by a fix child; skills 00/11 confirm the exam ends
+      in DC takeover)
