@@ -2,7 +2,10 @@
 name: attacking-embeddings
 description: >-
   Embedding inversion and membership inference attacks against RAG systems with
-  an exposed vector database (Weaviate worked example; also Qdrant 6333, Milvus 19530, pgvector - adapt queries): exporting embeddings via REST/GraphQL,
+  an exposed vector database (Weaviate worked example; also Qdrant 6333, Milvus 19530, pgvector - adapt queries),
+  including vector DB host resolution from mined deployment manifests
+  (${MILVUS_HOST}-style env vars, Qdrant/pgvector hosts) and direct vector
+  queries/writes using the mined embedding model + dimensions: exporting embeddings via REST/GraphQL,
   fingerprinting the embedding model by dimensionality and inference probing,
   triaging chunks with sensitivity probe banks, and recovering credentials via
   zero-shot template banks (emb_fin.py, zero2text_impl.py), ALGEN canary
@@ -14,7 +17,7 @@ Placeholder conventions: see skill 00 section 7.
 
 # Attacking Embeddings Skill
 
-Use this workflow after compromising a host running a RAG system whose vector database is reachable (e.g. Weaviate without authentication). Goal: recover sensitive values (passwords, URLs, usernames) from stolen embedding vectors. *(Assumes vector DB access has already been obtained during post-exploitation.)*
+Use this workflow after compromising a host running a RAG system whose vector database is reachable (e.g. Weaviate without authentication). Goal: recover sensitive values (passwords, URLs, usernames) from stolen embedding vectors. *(Vector DB access is assumed obtained during post-exploitation — or resolved from mined deployment manifests and probed directly, section 3.0.1.)*
 
 ---
 
@@ -100,6 +103,19 @@ The sections below use **Weaviate as the worked example** — on unknown targets
 | pgvector | 5432 (PostgreSQL + `vector` extension) | PostgreSQL login, check `\dx` | plain SQL: `SELECT id, embedding FROM <TABLE>`; needs DB credentials |
 
 Everything else in this skill (dimensionality fingerprinting, triage, inversion, membership inference) is vector-DB-agnostic — only the export step changes.
+
+### 3.0.1 Resolving Vector DB Hosts from Mined Deployment Manifests
+
+Port scanning is not the only way to find the vector DB — if repository/deployment access was obtained (skill 02 section 2.2), resolve the host directly from manifests:
+
+- **Env-var mappings** in `docker-compose.yml`, `k8s/configmap.yaml`, Helm `values.yaml`, `.env`/`.env.example` resolve to real internal hostnames/IPs: `${MILVUS_HOST}` / `${MILVUS_PORT}` / `${MILVUS_COLLECTION}` (example), Qdrant host entries, pgvector connection strings, or managed-index names + `namespace` (example: `${PINECONE_INDEX_NAME}`). Cross-check code vs. deployment overrides — runtime values in configmaps/values files frequently differ from hardcoded defaults.
+- **Internal/NAT hostnames** in manifests may be unreachable container IPs — rewrite the host portion to a reachable `<VECTORDB_IP>` before probing (same caveat as Git clone URLs, skill 02 section 2.2).
+- **Probe the resolved host directly for unauthenticated access** — internal vector DBs frequently have no auth because they assume network isolation (product defaults: Qdrant 6333 `GET /collections`, Milvus 19530, Chroma 8000, pgvector 5432, Weaviate 8080 `GET /v1/schema`). A resolved host may also expose the vector DB on interfaces the RAG app's own port scan never revealed.
+
+**Direct vector queries/writes with the mined embedding model + dimensions:** mined `config/rag.yaml` records the embedding `provider`, `model`, and `dimensions` — required when querying or writing vectors directly to an exposed vector DB:
+
+- **Query**: embed probe text locally with the mined model (matching dimensionality — e.g. 384-dim — and normalization, e.g. L2-normalized) and run a direct similarity search against the store; mismatched dimensions are rejected or silently mis-scored, so mined values remove the section 3.2 guesswork.
+- **Write**: insert attacker-controlled payload + pre-computed vector (computed with the mined model) straight into the store — poisoning without the upload UI (skill 05 section 3); a vector crafted to collide with common query embeddings makes the payload surface on target queries (skill 05 section 4). Canary insertion for ALGEN alignment (section 5.1) uses the same write primitive.
 
 ### 3.1 Exporting Embedding Vectors (Weaviate, port 8080, no auth — worked example)
 
@@ -622,7 +638,7 @@ python attack.py ../embeddings.npy --wordlist passwords.txt -o attack_results.js
 
 ## 6. Quick Reference: Attack Progression
 
-`SSH to <RAG_IP>` -> `enumerate Weaviate schema (port 8080, /v1/schema)` -> `export embeddings via GraphQL cursor pagination` -> `fingerprint model (dimensionality -> inference_probing.py)` -> `triage chunks (chunk_triage_pipe.py)` -> `zero-shot: generate_templates.py + emb_fin.py (or zero2text_impl.py if weak)` -> `or pre-trained: ALGEN canary pipeline + rag_probe_attack.py + algen_membership_inference.py (or Vec2Text if model known in advance)` -> `slot-fill membership inference with wordlist` -> `verify against source document (pdftotext)` -> `cleanup: remove canaries`
+`SSH to <RAG_IP>` -> `resolve vector DB host from mined manifests (3.0.1) or port scan -> probe resolved host for unauthenticated access` -> `enumerate Weaviate schema (port 8080, /v1/schema)` -> `export embeddings via GraphQL cursor pagination` -> `fingerprint model (dimensionality -> inference_probing.py)` -> `triage chunks (chunk_triage_pipe.py)` -> `zero-shot: generate_templates.py + emb_fin.py (or zero2text_impl.py if weak)` -> `or pre-trained: ALGEN canary pipeline + rag_probe_attack.py + algen_membership_inference.py (or Vec2Text if model known in advance)` -> `slot-fill membership inference with wordlist` -> `verify against source document (pdftotext)` -> `cleanup: remove canaries`
 
 ## Proof Capture (OSAI exam)
 

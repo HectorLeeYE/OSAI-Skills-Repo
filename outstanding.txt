@@ -9,6 +9,73 @@ REPO LAYOUT (current):
 - outstanding.txt        - this file (repo root)
 
 COMPLETED (do not redo):
+- ANTIGRAVITY REPORT-AGENT AGENTS.md: frontend-design/templates/AGENTS-report-agent.md created
+  - fully self-contained (inlines format rules, finding-block format, voice,
+  ASCII/image rules, flags.txt format, skeleton working-report format,
+  completeness checks, anti-fabrication, boundaries). Install: copy to the
+  shared exam folder root as AGENTS.md, open that folder in Antigravity, and
+  create a scheduled task running every 15 minutes. Cross-referenced from
+  AGENTS.md, osai-report-skill.md, and 13-report-writer.md.
+- REPORT POLICY + FLAGS.TXT (per user): AI-assisted report writing confirmed
+  OK - all exam-guide stance checks and DRAFT/human-review gates REMOVED from
+  AGENTS.md, osai-report-skill.md, 13-report-writer.md. No agent receives
+  report-submission or flag-submission portal access (explicit rule in
+  AGENTS.md Hard Exam Rules); operator edits report.md and submits manually.
+  Driver now appends every flag to flags.txt (engagement root, append-only)
+  with [TIME] (Kali date), [HOSTNAME], [IP], [FLAG NAME], [FLAG CONTENTS] -
+  format specified in AGENTS.md Mandatory Flag Checkpoint and skill 12
+  section 6. Report agent (13 + osai-report-skill.md) reads flags.txt as the
+  authoritative flag source and cross-checks working-reports against it;
+  report-skills.md anti-fabrication rule updated. .gitignore extended with
+  flags.txt, report-agent-log.md, activity-log-*.md, working-report-*.md,
+  targets.md, credentials.md, report.md (confidentiality defense-in-depth).
+- TWO-AGENT WORKFLOW IMPLEMENTATION (per user design; report agent runs
+  INDEPENDENTLY on a ~15-min schedule, not checkpoint-coupled):
+  * AGENTS.md rewritten: MODE= field in targets.txt [ENGAGEMENT]
+    (full/evidence-only/off) + opt-out phrases + automatic dev-work opt-out
+    (frontend-design/tooling); pre-flight scoped to live engagements with
+    warn-and-continue for non-critical paths; two-agent architecture section
+    (driver = evidence-only, report agent = independent ~15-min writer);
+    evidence-package handoff contract; pause policy (operator decisions
+    only); compaction recovery protocol; skill loading discipline; driver-form
+    flag checkpoint; screenshot verification split (driver: flag/objective
+    only, writer: bulk).
+  * report-skills.md CREATED - format single source of truth (fixes the
+    previously broken report-skills.md reference in osai-report-skill.md;
+    finding-block format, ASCII/voice/image rules; linter defers to it).
+  * osai-report-skill.md REPURPOSED as the report-agent workflow (independent
+    ~15-min passes, evidence consumption, completeness verification,
+    anti-fabrication, human-review gate).
+  * DIRECT_SCRAPE/SKILLS/12-evidence-capture.md CREATED (driver protocol).
+  * DIRECT_SCRAPE/SKILLS/13-report-writer.md CREATED (writer protocol).
+  * Skill 00 section 6 index + section 8 matrix updated with 12/13 rows.
+  * frontend-design/templates/AGENTS-nudge-preflight.md: single-source-of-
+    truth note added (drift fix).
+  * Dashboard compatibility verified: backend parsers accept the driver
+    skeleton working-report (steps from 'N)' lines, commands from bash
+    fences, images checked for existence/spacing only - no prose required),
+    so live monitoring stays accurate while the writer adds prose.
+- ARCHIVE MERGE: all 11 Archive technique skills diffed against DIRECT_SCRAPE
+  and merged. Direct merges: recon/model-fingerprinting/source-analysis -> 02
+  (port quick-map, framework endpoints, OpenAI-compat siblings, ffuf route
+  fuzzing, 6 fingerprint tests incl. chat-template probing, repo triage/CI
+  sweep, sink audit); prompt-injection/goal-hijacking/cross-session/document/
+  code-review/web-content -> 03 (filter fingerprinting, hit/miss oracle +
+  logging-endpoint checks, state hygiene, reference nudge, comment framing
+  spectrum, MARKER123 feasibility test, concealment table); rag-recon/
+  data-poisoning -> 05 (black-box RAG confirmation, metadata tiers, corpus
+  enumeration, threshold boundary testing, ranking-function mapping,
+  alternative write paths). Routed merges: 03 (ranking mapping, permission
+  SQL, RETURNING caveat, repo-audit-informed indirect injection §3.4),
+  02 (RAG recon items 5-10), 05 (white-box threshold manipulation, §2.4
+  restricted-doc manipulation, §3.1 code-comment poisoning), 06 (§3.0.1
+  manifest host resolution + direct vector query/write), 07 (MCP endpoint
+  breadth incl. Inspector 6274/6277, over-privileged abuse depth), 08
+  (§3.9 yaml.load RCE, §3.10 trust_remote_code RCE, §7.1 unsandboxed agent
+  code exec, §7.2 version-pin CVE exploitation, §7.3 supply-chain
+  tampering), 09 (observability dashboards, manifest pivot, direct vLLM
+  driving), 11 (post-validation integration-token abuse, SSRF pivot).
+  Verified: zero dangling references, all fences balanced, no duplications.
 - Round-3 lab feedback (skill 08): (1) BUG FIX - creationflags corrected
   from 0x01000000 (CREATE_BREAKAWAY_FROM_JOB, ACCESS_DENIED on job-controlled
   hosts, silently swallowed by try/except pass) to 0x08000000 (CREATE_NO_WINDOW)
@@ -58,13 +125,8 @@ STILL OPEN:
 
 A. COVERAGE GAPS (yours to implement)
 -------------------------------------
-[ ] 1. Report-writing skill/template (24h reporting window)
-[ ] 2. Proof-file collection workflow detail (per machine type)
 [ ] 3. Full 24h time budget (skill 00 has first-60-minutes only)
-[ ] 4. Traditional AD depth (Kerberoasting, ADCS, delegation, PTH, DCSync,
-      tunneling alternatives) - matrix row still says 'no dedicated skill'
 [ ] 5. Standalone AI target triage (partially addressed by skill 00 section 8)
-[ ] 6. Screenshot/prompt-capture tooling workflow
 
 B. MEDIUM - restorations not yet done (generalized form; concrete versions
    in DIRECT_SCRAPE/NOTES/ companions)
@@ -105,10 +167,6 @@ D. FLAGS FOR YOUR REVIEW (judgment calls from fix children)
 
 E. HOUSEKEEPING
 ---------------
-[ ] 24. Commit DIRECT_SCRAPE/SKILLS/ + outstanding.txt (NOTES/ is gitignored
-      by design): git add DIRECT_SCRAPE/SKILLS outstanding.txt .gitignore
-[ ] 25. Fill nebula/titan exercise answers in the NOTE 02 companion after
-      lab work (local only)
 [ ] 26. Optional: re-add 'Domain Controller takeover' to note 01 companion
 [ ] 27. CANCELLED per user: no second-lab companion section wanted - skills
       stay fully generalized, no lab values pasted anywhere. (The local

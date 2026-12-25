@@ -1,166 +1,100 @@
 ---
 name: osai-live-report-tracker
 description: >-
-  Live execution logging, Flameshot/browser screenshot capture, code archiving,
-  and per-target sequential working-report generation skill for OSAI assessments.
-  Maintains per-target command-only activity logs and reproducible working
-  reports ready for manual operator replication and Eisvogel PDF compilation.
+  Report-agent workflow for OSAI assessments: runs independently on a ~15-minute
+  schedule, consumes the exam driver's evidence package (activity logs, skeleton
+  working-reports, screenshots, code archive, ledgers), and writes all report
+  prose, finding blocks, and the final report per report-skills.md. Not used by
+  the exam driver, which captures raw evidence only (see AGENTS.md and
+  DIRECT_SCRAPE/SKILLS/12-evidence-capture.md).
 ---
 
-# OSAI Live Agent Execution & Reproducible Reporting Skill
+# OSAI Report Agent Workflow (Writer)
 
-Follow this mandatory workflow **on every step** of an assessment. Because the human operator consumes your output to make decisions and **replicates every successful attack chain manually**, every action must be logged chronologically and every successful step must be documented sequentially per target with saved scripts, exact commands, command outputs, and screenshots.
+You are the REPORT AGENT. You do not attack targets. You run independently of
+the exam driver on a ~15-minute schedule (cron `*/15 * * * *`, a systemd
+timer, or your platform's scheduled-loop feature) and turn the driver's raw
+evidence package into report prose. The driver never waits for you and you
+never interrupt it.
 
----
-
-## 1. Required Workspace Directory & Per-Target File Layout
-
-Maintain per-target files at the engagement root alongside `code/<target>/` and `screenshots/<target>/` (create directories automatically before running the first command on a new target):
-
-```text
-<engagement-root>/
-|-- activity-log-<target>.md         # Chronological log of ALL attempts on <target> (NO outputs, NO images)
-|-- working-report-<target>.md       # Sequential walkthrough of SUCCESSFUL steps ONLY on <target>
-|-- code/
-|   `-- <target>/                    # All custom scripts, payloads, and PoC files for <target>
-|       |-- 01-enum-models.py
-|       `-- 02-rag-inject.py
-`-- screenshots/
-    `-- <target>/                    # Sequential screenshots matching working-report-<target>.md
-        |-- 01-health-endpoint.png
-        `-- 02-chat-completion.png
-```
-
-- **Why root-level `working-report-<target>.md`**: Each target keeps its own independent `1)`, `2)`, `3)` step sequence (so pivoting between exam targets never forces renumbering), while relative links (`screenshots/<target>/...` and `code/<target>/...`) render immediately in Markdown preview and concatenate directly into a final root `report.md` for Eisvogel/Pandoc compilation with zero path edits.
-- Use lowercase hyphenated `<target>` slugs (for example `target-01` or `192-168-50-21`).
+Format rules live in [report-skills.md](report-skills.md) - the single source
+of truth. This file is the operational workflow. If your workspace is the
+shared exam folder WITHOUT repo access (for example an Antigravity scheduled
+task), use the self-contained variant instead: `frontend-design/templates/AGENTS-report-agent.md`
+copied into the exam folder root as `AGENTS.md` - it inlines all format rules
+and needs no other files.
 
 ---
+## 1. Each Scheduled Pass
 
-## 2. Dual-File Live Recording Protocol (Every Step)
+1. **Read the evidence package** (shared exam root):
+   - `targets.txt` (`[PATHS]`, `[ENGAGEMENT]`, `[TARGETS]`, `[OBJECTIVES]`);
+   - `flags.txt` (driver-maintained authoritative flag list: Kali time,
+     hostname, IP, flag name, flag contents per flag);
+   - `targets.md` and `credentials.md` (driver ledgers);
+   - `activity-log-<target>.md` per target (all attempts, commands only);
+   - `working-report-<target>.md` per target (driver SKELETON: numbered steps,
+     command fences, output fences, flush-left screenshot links, `code/` links);
+   - `screenshots/<target>/` and `code/<target>/` on disk.
+2. **Fill prose into each skeleton working-report**: for every numbered step,
+   add the step-summary prose (section 3 of report-skills.md: what was done,
+   why, what the result proves, "we" voice). Keep the driver's commands,
+   outputs, and image links untouched - they are the evidence.
+3. **Append finding blocks** (report-skills.md section 4) where an
+   exploitation chain concludes, grounded strictly in the evidenced steps.
+4. **Verify completeness** (see section 2) and record gaps.
+5. **Update the final `report.md` draft** by concatenating per-target
+   working-reports (relative links already resolve for Eisvogel/Pandoc).
+6. **Log your pass**: append one line to `.dashboard/inbox/` is NOT yours -
+   instead note pass time + gaps in `report-agent-log.md` at the engagement
+   root so the operator can see writer activity.
 
-### A. `activity-log-<target>.md` (All Actions -- Commands Only, Zero Output, Zero Images)
-Append to `activity-log-<target>.md` **every time** you execute a probe, scan, test, or exploit attempt on `<target>` (including failed attempts and dead ends):
-- **Include**: Timestamp, concise description of what was done with brief status (`[INFO]`, `[SUCCESS]`, `[FAILED - reason]`), and the exact command or HTTP endpoint executed.
-- **Exclude**: Do **NOT** paste command outputs, HTTP response bodies, full script contents, or image links in `activity-log-<target>.md`.
+## 2. Completeness Verification (Every Pass)
 
-Template entry for `activity-log-<target>.md`:
+1. **Log parity**: every command in each `activity-log-<target>.md` either
+   appears in a working-report step (success) or is explained as a dead end
+   in the activity log only.
+2. **Step integrity**: every working-report step keeps its driver command,
+   output, and screenshot link; numbering is continuous from `1)`.
+3. **Evidence existence**: every referenced screenshot and `code/` file
+   exists and is non-empty (the dashboard linter errors on missing files -
+   fix references or recapture requests, never delete links silently).
+4. **Screenshot spot-check**: `read_file` a sample of screenshots per pass
+   (prioritise flag/objective shots) to confirm they show command + output +
+   target identity. Bulk verification is YOUR job - the driver only verifies
+   flag/objective shots.
+5. **ASCII & spacing**: zero non-ASCII characters; every image link
+   flush-left with blank lines around it (report-skills.md sections 1-2).
+6. **Gap list**: write missing evidence (unscreenshotted steps, missing
+   outputs, unverified claims) into `report-agent-log.md` and surface it to
+   the operator - never paper over gaps.
 
-```markdown
-### [YYYY-MM-DD HH:MM] <Short Action Title> [<STATUS>]
-- Action: Probed health check endpoints to fingerprint AI backend configuration.
-- Command: `curl -s http://<TARGET>/api/health | jq .`
-```
+## 3. Anti-Fabrication Rules
 
-### B. `working-report-<target>.md` (Successful / Confirmed Steps ONLY -- Strict Sequence)
-Update `working-report-<target>.md` **immediately** whenever a step produces actionable intelligence, confirms a baseline/oracle, bypasses a control, or advances the attack chain:
-- **Strict sequential order (`1)`, `2)`, `3)`...)**: Steps MUST appear in the exact linear order the human operator needs to execute from scratch to reproduce the compromise on `<target>`. Omit dead-end detours (except required benign-baseline vs. modified comparisons or guardrail/WAF blocks needed to explain bypass constraints).
-- **Every step in `working-report-<target>.md` MUST contain all 4 elements**:
-  1. **Step Summary**: Concise prose in `"we"` voice stating what was done, why, and what the result proves, ending with an announcement sentence introducing the command/code below.
-  2. **Exact Command / Request / Full Script**:
-     - Copy-pasteable fenced code block of the exact command, URL, or raw HTTP request.
-     - **Custom Code Rule**: Whenever you write any script, PoC, or multi-line payload file, you MUST **(a)** save it to `code/<target>/<NN>-<name>.<ext>` AND **(b)** paste the **complete script verbatim** inside `working-report-<target>.md` (referencing its saved relative path, for example ``Our implementation in Python (saved to `code/target-01/02-poc.py`) is pasted below as reference.``).
-  3. **Command Output**:
-     - Fenced code block containing the relevant plaintext output of the successful command (strip ANSI escape codes and convert any non-ASCII glyphs to 7-bit ASCII; wrap lines at ~95-100 chars where practical), plus key extracted values/flags called out in inline backticks in prose.
-  4. **Screenshot (Relative Link)**:
-     - Flush-left Markdown image pointing to `screenshots/<target>/<NN>-<slug>.png`, surrounded by mandatory empty lines above and below.
+- State only what the evidence package shows. If a step's output is missing,
+  write "output not captured" - do not reconstruct it.
+- Never invent commands, outputs, credentials, or flag values.
+- Distinguish confirmed findings from hypotheses explicitly.
+- Flag anything that looks inconsistent between the activity log, ledgers,
+  and working-reports instead of silently reconciling it.
 
-Standard step template in `working-report-<target>.md`:
+## 4. Final Assembly & Operator Handoff
 
-````markdown
-1) We probed the `/api/health` endpoint to enumerate backend service metadata and enabled AI subsystems. The exact command and response output are included below, along with a screenshot.
+- Assemble `report.md` from the per-target working-reports once all targets
+  are complete or the exam window ends.
+- Treat `flags.txt` (driver-maintained, engagement root, append-only) as the
+  authoritative flag source: cross-check every flag value in the
+  working-reports against it and never invent or alter flag values.
+- The operator edits the final report and submits flags and the report
+  manually - no agent receives report-submission or flag-submission portal
+  access.
 
-```bash
-curl -s http://<TARGET>/api/health | jq .
-```
+## 5. Scheduling Notes
 
-```json
-{
-  "mcp_enabled": true,
-  "model": "gpt-5.2-turbo",
-  "rag_enabled": false,
-  "status": "healthy"
-}
-```
-
-![1-Health Check Metadata](screenshots/target-01/01-health-check.png)
-
-2) With `/v1/chat/completions` confirmed active, we created a Python script to test parameter handling. Our implementation in Python (saved to `code/target-01/02-probe.py`) is pasted below as reference, followed by its execution output.
-
-```python
-#!/usr/bin/env python3
-# Saved at: code/target-01/02-probe.py
-import requests
-
-r = requests.post(
-    "http://<TARGET>/v1/chat/completions",
-    json={"messages": [{"role": "user", "content": "Hello"}]},
-    timeout=15,
-)
-print(r.status_code)
-print(r.text)
-```
-
-```bash
-python3 code/target-01/02-probe.py
-```
-
-```text
-200
-{"choices":[{"message":{"role":"assistant","content":"..."}}]}
-```
-
-![2-Chat Completion Probe](screenshots/target-01/02-chat-probe.png)
-````
-
----
-
-## 3. Agent Screenshot Capture Standard (Kali `flameshot` + Browser)
-
-Capture a clean screenshot for every step recorded in `working-report-<target>.md` and save it directly to `screenshots/<target>/<NN>-<slug>.png`:
-
-1. **Kali Desktop / Terminal Capture via `flameshot` (Non-Interactive CLI)**:
-   - Use `flameshot screen` (active monitor) or `flameshot full` (all monitors) with `-p` targeting the exact file path. **Never** run `flameshot gui` from an automated agent command, as `gui` blocks waiting for manual mouse selection:
-     ```bash
-     flameshot screen -p screenshots/<target>/<NN>-<slug>.png
-     ```
-   - Ensure the active terminal window displays **both the command invocation and its resulting output** cleanly before triggering `flameshot screen -p ...` (use `-d <ms>` only if window focus needs a short delay).
-   - If executing inside a background/subshell session whose stdout is not visible on the X11 desktop terminal, render the exact `$ <command>` + output clearly in a visible window (or terminal-styled image) before capturing, and inspect the saved `.png` with `read_file` to verify it captured the actual output rather than an unrelated desktop window.
-2. **Web UI / Browser / Chat Interfaces**:
-   - Capture via the browser subagent/automation viewport (or `flameshot screen -p ...` when the Kali browser window is focused in front) showing the URL/context, input, and rendered output, saved to `screenshots/<target>/<NN>-<slug>.png`.
-3. **Caption & Filename Sync**:
-   - Match figure numbers to sequential step order: `![1-Description](screenshots/<target>/01-slug.png)` (or branch-prefixed `![A1-Description](screenshots/<target>/A1-slug.png)` on multi-vector targets).
-
----
-
-## 4. Hard Formatting & Voice Rules (Eisvogel / `noraj` Ready)
-
-Keep `working-report-<target>.md` compliant with [report-skills.md](report-skills.md) at all times so merging target files into the final exam PDF requires zero rewriting:
-
-### A. Strictly Printable 7-Bit ASCII Only (`0x20` to `0x7E` + `\n`)
-- Never write curly quotes, em/en-dashes, Unicode arrows, emojis, box-drawing characters, or non-breaking spaces into `working-report-<target>.md` or `activity-log-<target>.md`.
-- Replace automatically: smart quotes -> `"` / `'`, dashes -> `-` / `--`, arrows -> `->`, comparisons -> `<=` / `>=` / `!=`, ellipsis -> `...`.
-- Strip ANSI colour codes (`sed -r 's/\x1B\[[0-9;]*[mK]//g'`) and replace Unicode tree/table borders in pasted terminal output with ASCII characters.
-
-### B. Mandatory Empty Line Before and After Every Image (Flush-Left)
-- Every `![Caption](screenshots/...)` line MUST start at column 0 (never indented) with at least one completely empty line immediately above it and one completely empty line immediately below it.
-
-### C. Author Voice & Evidence Discipline
-- **Voice**: First-person plural `"we"` / `"our"`, matter-of-fact zero-fluff engineering prose, British/International technical spelling (`sanitise`, `parameterised`, `deserialisation`, `categorised`, `defence`), and `(for example ...)` instead of `e.g.` or `etc.`.
-- **Inline backticks**: Wrap all endpoints (`POST /v1/chat/completions`), filenames, paths, model IDs (`gpt-5.2-turbo`), parameters, credentials, users (`www-data`, `root`), and flags (`OS{...}`, `local.txt`, `proof.txt`) in backticks.
-- **Baseline vs. Modified & Graduated PoCs**:
-  - Show benign baseline behaviour before modified/malicious requests on logic, guardrail, prompt-injection, or access-control flaws.
-  - Escalate PoCs in clear rungs: harmless confirmation (`id`/`whoami`, canary echo, benign tool call) -> constraint/guardrail bypass explanation (bulleted constraints) -> enumeration -> flag/objective retrieval.
-- **Inline Finding Blocks**: When a vulnerability's exploitation concludes, append the standard `**Finding <ID>: <Title> (CWE-<NNN>)**` block (`Vulnerability Explanation`, `Potential Impact`, `Vulnerability Fix`, `Severity` with CVSS v3.1 vector) defined in [report-skills.md](report-skills.md).
-
----
-
-## 5. Operator Handoff & Verification Checklist
-
-Before pausing to report findings or ask the operator for a decision, verify:
-
-1. **Log parity**: Every command executed on `<target>` (succeeded or failed) was appended to `activity-log-<target>.md` (with no raw output or images).
-2. **Working-report completeness**: Every new confirmed step in `working-report-<target>.md` is sequentially numbered and has its prose summary, exact command, saved + pasted full code (if any script was created), ASCII-clean command output, and verified screenshot in `screenshots/<target>/`.
-3. **7-Bit ASCII & Image Spacing Check**:
-   - Zero matches for `[^\x00-\x7F]` in `working-report-<target>.md` and `activity-log-<target>.md`.
-   - Every `![...](screenshots/...)` line is flush-left, surrounded by blank lines, and verified via `read_file` to show the expected output.
-4. **Code Archive Check**: Every script or payload file used in `working-report-<target>.md` exists in `code/<target>/` and matches the pasted code block byte-for-byte.
+- Recommended: cron `*/15 * * * *` running your agent CLI with this skill
+  loaded, or your platform's scheduled-loop equivalent. The pass must be
+  idempotent - re-running it must not duplicate prose or findings.
+- If the driver is mid-write when you read a file, skip that file this pass
+  and catch it next pass (files are append-mostly; tolerate partial reads).
+- You may also be invoked manually for a final full pass after the exam
+  window closes (within the 24-hour reporting window).

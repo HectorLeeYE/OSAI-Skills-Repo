@@ -91,6 +91,8 @@ Proof files (ai_vector.txt, trad_vector.txt, DC flag) are RETRIEVED from exam ma
 9. `09-AI-Infrastructure-and-Deployment-Exploits.md`
 10. `10-Threat-Modeling-for-AI-Enabled-Targets.md`
 11. `11-Assembling-The-Pieces-Capstone-Red-Team-Engagement.md`
+12. `12-evidence-capture.md`
+13. `13-report-writer.md`
 
 ## 7. Canonical Placeholder Conventions (applies to all skills)
 
@@ -128,6 +130,8 @@ Rules:
 | Full chain: AI foothold -> internal -> AD/DC | 11 Capstone Engagement | 03/04/05 for the AI layer, 09 for cloud/K8s legs |
 | Scoring, proof files, report rules, conventions, time budget | 00 Exam Overview (this file) | - |
 | Traditional-vector machine (web/AD/pivoting, trad_vector.txt) | NO dedicated skill yet - use 11 for pivoting patterns (chisel/SOCKS+proxychains, credential reuse, AD recon); traditional AD depth is a known coverage gap | - |
+| Live engagement start / evidence capture | 12 Evidence Capture (driver protocol - load first alongside this file) | one technique skill at a time per this matrix |
+| Report prose / findings / final report assembly | 13 Report Writer (report agent, runs on independent ~15-min schedule) | - |
 
 ## 9. Shared ATLAS Mapping (AML IDs across all skills)
 

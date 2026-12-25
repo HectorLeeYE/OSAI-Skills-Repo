@@ -1,5 +1,7 @@
 # Kali Agent Pre-Flight & Operator Nudge Snippet (for AGENTS.md)
 
+> **Source of truth:** the base repo `AGENTS.md` is the single source of truth for the pre-flight/nudge protocol; this template is a reference copy - update both together if the protocol changes (drift fix).
+
 Add the following section to your Kali workspace `AGENTS.md` so OpenCode, Mistral Vibe CLI, or any other CLI agent automatically validates shared-folder paths at startup and honors human-initiated operator nudges.
 
 ```markdown

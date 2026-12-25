@@ -12,3 +12,12 @@ frontend-design/sample-workspace/
 *.pyc
 .pytest_cache/
 
+
+# Exam evidence artifacts (confidential - never commit)
+flags.txt
+report-agent-log.md
+activity-log-*.md
+working-report-*.md
+targets.md
+credentials.md
+report.md

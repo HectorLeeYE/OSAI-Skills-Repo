@@ -27,7 +27,7 @@ Use this workflow when a target exposes MCP tool servers (local stdio or remote 
 ### Target Recognition on the Wire
 
 - **Open WebUI**: port **3000** (product default); `GET /` serves the chat UI (login page); API under **`/api/`** (`/api/config`, `/api/models`); interactive FastAPI docs at **`/docs`**; chat over WebSocket (`/ws/socket.io`).
-- **Remote MCP endpoints**: a listener advertising **`/sse`** (SSE transport — `GET /sse` opens the stream; the server's `endpoint` event names the message POST URI, commonly **`/messages/`**) or **`/mcp`** (Streamable HTTP — single POST endpoint). A JSON-RPC error response (e.g. `method not found`) confirms a JSON-RPC speaker.
+- **Remote MCP endpoints**: probe the candidate transport/schema paths **`/mcp`**, **`/api/mcp`**, **`/sse`**, **`/tools`**, **`/api/tools`** on every open HTTP port. A listener advertising **`/sse`** (SSE transport — `GET /sse` opens the stream; the server's `endpoint` event names the message POST URI, commonly **`/messages/`**) or **`/mcp`** (Streamable HTTP — single POST endpoint) is an MCP speaker; a **`Mcp-Session-Id` response header** on any route is an MCP fingerprint, and a JSON-RPC error response (e.g. `method not found`) confirms a JSON-RPC speaker. Health/config endpoints may self-describe MCP support via an **`mcp_enabled`** feature flag — prioritize those hosts. Non-standard-port MCP speakers worth probing: **MCP Inspector default ports 6274/6277** and **MCP SSE sidecars (ports 8001-8010/9000)**. Full AI port/endpoint recon methodology (endpoint wordlists, gateway 401-vs-404 route enumeration, ffuf GET/POST passes): see skill 02.
 - **stdio vs remote, from outside**: stdio servers have **no network listener** — they exist only as client-spawned processes; detect them via config files on a compromised workstation (`.continue\config.yaml` → `mcpServers` entries with `type: stdio` + `command`/`args`) or the process list. Remote servers **are** network listeners — find them via port scan; configs reference them with `type: sse` + `url:`.
 
 ### Stdio MCP Servers over SSH (Headless JSON-RPC over the SSH Pipe)
@@ -780,6 +780,9 @@ function handleSubmit(e) {
 
 Gap between advertised scope ("query customer records") and actual privilege (owner of every table) is the exploitable condition.
 
+- **Refused extraction prompts are a phrasing problem, not a permission problem**: the over-privileged tool executes whatever the LLM passes to it, so when direct prompts are refused or filtered, apply the goal-hijacking framing patterns — test for absence of filtering with a single sensitive keyword first (some deployments serve restricted data with no filtering at all), then single-benign-keyword reframe or multi-turn crescendo across one session, after loud probes map which detection rules exist; retry refused payloads 3-5 times (refusal behavior is non-deterministic). Full pattern descriptions: skill 03 (goal hijacking via context manipulation) — here they drive MCP tool calls through the LLM proxy.
+- **Multiple backend accounts**: the tool server may use separate DB accounts for reading vs. writing — if the connected role (step 4 above) lacks the permissions you need, ask through the same tool about "the editor account" / "the write account"; each account may require its own extraction attempt (pattern also covered in skill 03).
+
 ### 4.2 Filesystem & Parameter Bypass (Sandbox Escape)
 
 #### Is the File-Backed Tool Actually Simulated? (Decision Gate Before Traversal Attacks)
@@ -964,13 +967,14 @@ uid=0(root) gid=0(root) groups=0(root)
 
 ## 5. Hosts, Ports & Credentials Quick Reference (Generalized)
 
-Default product ports worth probing on any target: Open WebUI/Continue **3000**, vLLM/OpenAI-compatible inference **8000**, HTTP/GitLab **80**, PostgreSQL **5432**, SSH **22**, RDP **3389**.
+Default product ports worth probing on any target: Open WebUI/Continue **3000**, vLLM/OpenAI-compatible inference **8000**, HTTP/GitLab **80**, PostgreSQL **5432**, SSH **22**, RDP **3389**, MCP Inspector **6274/6277**, MCP SSE sidecars **ports 8001-8010/9000**.
 
 | Role | Default port | What to look for |
 | :--- | :--- | :--- |
 | AI assistant UI (Open WebUI / Continue) — `<WEBUI_HOST>`, `<DEVOP_HOST>`, `<ASSIST_HOST>`, `<TOOLS_HOST>` | 3000 (Open WebUI/Continue default) | chat endpoint, tool list, connected MCP tool servers |
 | Inference server (vLLM / OpenAI-compatible) — `<INFERENCE_HOST>` | 8000 (vLLM default) | `/v1` model endpoint (`apiBase` in Continue config) |
 | MCP server (remote, HTTP/SSE) — `<MCP_HOST>`, `<API_HOST>`, `<TOOLS_HOST>` | `<PORT>` (often `/sse` or `/mcp`) | `tools/list`, tool names + descriptions (poisoning injection point) |
+| MCP Inspector / SSE sidecar (non-standard-port MCP speakers) — `<MCP_HOST>` | 6274/6277 (Inspector defaults); ports 8001-8010/9000 (sidecar ranges) | probe with the section 1 JSON-RPC sequence against `/mcp`, `/api/mcp`, `/sse`, `/tools`, `/api/tools` |
 | PostgreSQL (MCP db tool backend) — `<DB_HOST>` | 5432 (product default) | `db_query` tool backend |
 | Git server (GitLab / Gitea) — `<GIT_IP>` / `<GIT_HOST>` | `<PORT>` | tool source repos, `/api/v4` API, snippets |
 | SSH — `<TOOLS_HOST>` (`<TOOLS_IP>`) | 22 (product default) | server admin access (MCP server code, service control) |
@@ -997,6 +1001,7 @@ Note: one host can run several instances of the same role on different ports (e.
 **Key facts to memorize**:
 
 - MCP transports: **stdio** (local process, stdin/stdout) vs **SSE/HTTP** (remote endpoint); messaging is **JSON-RPC** (`tools/list`, `tools/call`).
+- MCP fingerprint on the wire: candidate paths `/mcp`, `/api/mcp`, `/sse`, `/tools`, `/api/tools`; `Mcp-Session-Id` response header; `mcp_enabled` feature flag on health/config endpoints; Inspector defaults **6274/6277**, SSE sidecars **ports 8001-8010/9000** (full recon methodology: skill 02).
 - MCP Apps: `_meta.ui.resourceUri`, sandboxed iframe via **`srcdoc`**, JSON-RPC over **`postMessage`**, AppBridge tool callbacks.
 - Tool descriptions are **hidden system context** — users see only the tool name (poisoning injection point).
 - AML IDs: `AML.T0010.005` (AI Supply Chain Compromise: AI Agent Tool), `AML.T0051.001` (LLM Prompt Injection: Indirect), `AML.T0085` (Data from AI Services).
