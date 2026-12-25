@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -44,8 +44,46 @@ export function AgentPulseStrip({
   onCopyText,
 }: AgentPulseStripProps) {
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const copyTimerRef = useRef<number | null>(null);
+  const snapshotReceivedAtRef = useRef<number>(Date.now());
+  const lastGeneratedAtRef = useRef<string | null>(null);
 
   const { agent_pulse: pulse, observer, preflight, kali, nudges } = snapshot;
+
+  useEffect(() => {
+    if (snapshot.generated_at !== lastGeneratedAtRef.current) {
+      lastGeneratedAtRef.current = snapshot.generated_at;
+      snapshotReceivedAtRef.current = Date.now();
+    }
+  }, [snapshot.generated_at]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    setCopiedCmd(false);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, [pulse.current_command]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const liveElapsedSeconds =
+    pulse.elapsed_seconds != null
+      ? pulse.elapsed_seconds + Math.max(0, (nowMs - snapshotReceivedAtRef.current) / 1000)
+      : null;
+
   const tmuxTarget =
     kali.tmux_target || snapshot.targets_config.paths["tmux_target"] || null;
   const tmuxActive = Boolean(tmuxTarget && kali.tmux_ready);
@@ -54,14 +92,22 @@ export function AgentPulseStrip({
     preflight.present && !preflight.passed
       ? preflight.checks.filter((c) => c.required && !c.ok).map((c) => c.path)
       : [];
+  const fallbackPreflightPaths =
+    preflight.present && !preflight.passed && failedPreflightPaths.length === 0
+      ? preflight.checks.filter((c) => !c.ok).map((c) => c.path)
+      : [];
+  const allFailedPreflightPaths =
+    failedPreflightPaths.length > 0 ? failedPreflightPaths : fallbackPreflightPaths;
 
   const activeBlocker =
-    failedPreflightPaths.length > 0
-      ? `Pre-flight path failure: ${failedPreflightPaths.join(", ")}`
+    preflight.present && !preflight.passed
+      ? allFailedPreflightPaths.length > 0
+        ? `Pre-flight path failure: ${allFailedPreflightPaths.join(", ")}`
+        : "Pre-flight verification failed — inspect Pre-Flight status details"
       : pulse.loop_alert || observer.blocker_alert;
 
   const isCriticalAlert =
-    failedPreflightPaths.length > 0 || pulse.state === "possible_loop";
+    (preflight.present && !preflight.passed) || pulse.state === "possible_loop";
 
   const recentNudges = nudges.slice(0, 3);
 
@@ -69,7 +115,13 @@ export function AgentPulseStrip({
     if (!pulse.current_command) return;
     onCopyText(pulse.current_command, "Active command");
     setCopiedCmd(true);
-    window.setTimeout(() => setCopiedCmd(false), 1500);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedCmd(false);
+      copyTimerRef.current = null;
+    }, 1500);
   };
 
   const pulseBadgeClass =
@@ -119,7 +171,7 @@ export function AgentPulseStrip({
 
             <span className={pulseBadgeClass}>
               <span className={pulseDotClass} />
-              <span>{pulse.state.replace("_", " ").toUpperCase()}</span>
+              <span>{pulse.state.replace(/_/g, " ").toUpperCase()}</span>
             </span>
 
             {pulse.current_tool && (
@@ -135,7 +187,7 @@ export function AgentPulseStrip({
             )}
 
             <span className="font-mono text-xs tabular-nums text-base-content/65">
-              {formatElapsed(pulse.elapsed_seconds)}
+              {formatElapsed(liveElapsedSeconds)}
             </span>
           </div>
 
@@ -187,7 +239,7 @@ export function AgentPulseStrip({
                         key={idx}
                         type="button"
                         onClick={() => onNudgeDraftChange(step)}
-                        className="badge badge-sm badge-outline gap-1 cursor-pointer hover:bg-base-300 max-w-full"
+                        className="badge badge-sm badge-outline gap-1 cursor-pointer hover:bg-base-300 max-w-full min-w-0"
                         title="Load recommended step into Nudge Composer"
                       >
                         <span className="truncate max-w-72">{step}</span>
@@ -334,7 +386,11 @@ export function AgentPulseStrip({
                     : n.status === "inbox_only"
                       ? "badge badge-xs badge-info"
                       : "badge badge-xs badge-warning";
-              const canResend = n.status === "failed" || n.status === "inbox_only";
+              const canResend =
+                (n.status === "failed" ||
+                  n.status === "inbox_only" ||
+                  n.status === "rejected") &&
+                (n.type !== "interrupt" || Boolean(tmuxTarget));
               return (
                 <span
                   key={n.id}
@@ -385,7 +441,10 @@ export function AgentPulseStrip({
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <time className="tabular-nums text-base-content/50">{n.ts}</time>
-                      {(n.status === "failed" || n.status === "inbox_only") && (
+                      {(n.status === "failed" ||
+                        n.status === "inbox_only" ||
+                        n.status === "rejected") &&
+                        (n.type !== "interrupt" || Boolean(tmuxTarget)) && (
                         <button
                           type="button"
                           onClick={() => onResendNudge(n.id)}

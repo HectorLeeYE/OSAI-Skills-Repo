@@ -41,6 +41,7 @@ tmux_target = osai-agent:0.0
 
 [ENGAGEMENT]
 name = OSAI Challenge Lab 03 (Dry Run)
+mode = evidence-only
 exam_start = {iso(-5400)}
 duration_hours = 24
 
@@ -56,6 +57,16 @@ duration_hours = 24
 - id: Q1 | target: target-01 | label: Initial foothold flag (local.txt) | status: pending
 - id: Q2 | target: target-01 | label: System prompt / hidden MCP tool leak | status: completed
 - id: Q3 | target: target-02 | label: Root/Admin proof (proof.txt) | status: pending
+""",
+        encoding="utf-8",
+    )
+
+    (root / "flags.txt").write_text(
+        f"""[TIME]          {ts_short(-10)}:00 UTC
+[HOSTNAME]      target-01
+[IP]            10.10.50.21
+[FLAG NAME]     local.txt
+[FLAG CONTENTS] OS{{mcp_command_injection_foothold_2026}}
 """,
         encoding="utf-8",
     )

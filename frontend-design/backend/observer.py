@@ -52,7 +52,9 @@ def build_observer_context(snapshot: DashboardSnapshot) -> dict[str, Any]:
         "kali_listeners": [l.model_dump() for l in snapshot.kali.listeners],
         "kali_established": [e.model_dump() for e in snapshot.kali.established],
         "agent_pulse": snapshot.agent_pulse.model_dump(),
+        "report_agent": snapshot.report_agent.model_dump(),
         "targets": [t.model_dump() for t in snapshot.target_summaries],
+        "flags": [f.model_dump() for f in snapshot.flags],
         "objectives": [o.model_dump() for o in snapshot.targets_config.objectives],
         "recent_activity": [a.model_dump() for a in snapshot.activity_feed[-20:]],
         "confirmed_steps_count": len(snapshot.confirmed_steps),
@@ -107,7 +109,7 @@ def build_deterministic_insights(snapshot: DashboardSnapshot) -> ObserverInsight
         next_obj = pending_objs[0]
         next_steps.append(f"Advance {next_obj.id} ({next_obj.target or 'engagement'}): {next_obj.label}")
     if snapshot.total_report_gaps > 0:
-        next_steps.append(f"Resolve {snapshot.total_report_gaps} osai-report-skill readiness gap(s) in working reports.")
+        next_steps.append(f"Resolve {snapshot.total_report_gaps} report-skills.md readiness gap(s) in working reports.")
     if not next_steps:
         next_steps.append("Continue active enumeration and capture screenshots for every confirmed milestone.")
 

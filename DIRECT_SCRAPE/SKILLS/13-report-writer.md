@@ -25,6 +25,11 @@ If your workspace is the shared exam folder WITHOUT repo access (for example
 an Antigravity scheduled task), use the self-contained variant instead:
 `frontend-design/templates/AGENTS-report-agent.md` copied into the exam folder root as
 `AGENTS.md` - it inlines all format rules and needs no other files.
+Two-VM setup: you run on a SEPARATE Windows VM from the exam driver. See
+`osai-report-skill.md` section 6 for the shared-folder mounting requirement
+and the stale-share pre-flight check - your workspace root must be the folder
+containing `targets.txt`, and if the share looks stale or disconnected, stop
+writing prose and tell the operator.
 
 ## 1. Independent ~15-Minute Schedule
 

@@ -9,8 +9,8 @@ Add the following section to your Kali workspace `AGENTS.md` so OpenCode, Mistra
 
 1. **Mandatory Pre-Flight Check (Before Any Recon or Exploitation)**:
    - Read `targets.txt` in the shared exam directory (`[PATHS]`, `[ENGAGEMENT]`, `[TARGETS]`, `[CREDENTIALS]`, `[OBJECTIVES]`).
-   - Run `python3 /path/to/kali-collector.py --targets ./targets.txt --check-preflight` (or verify every path under `[PATHS]` exists and is writable, creating `code/`, `screenshots/`, `.dashboard/telemetry/`, `.dashboard/inbox/`, and `.dashboard/state/` if missing, and writing `.dashboard/telemetry/preflight.json`).
-   - If any required path fails existence or write-probe verification, stop immediately and report the broken path to the operator.
+   - Run `python3 /path/to/kali-collector.py --targets ./targets.txt --check-preflight` (or verify every path under `[PATHS]` exists and is writable - verify-only: never create or write collector/UI-owned state such as `.dashboard/telemetry/`, `.dashboard/state/`, `.dashboard/inbox/`, or `preflight.json`; the collector owns those).
+   - HALT only when an evidence path is broken (`code/`, `screenshots/` unwritable). For non-critical path failures (telemetry, inbox), warn the operator and CONTINUE - the exam clock matters more than dashboard completeness.
 
 2. **Operator Nudge Inbox Check (Before Each New Step)**:
    - Check `.dashboard/inbox/operator-nudge.md` if it exists.

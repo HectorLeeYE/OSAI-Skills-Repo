@@ -33,7 +33,8 @@ interface NetworkTopologyViewProps {
   snapshot: DashboardSnapshot;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string) => void;
-  onPersistNodePosition: (nodeId: string, x: number, y: number) => void;
+  onClearSelection: () => void;
+  onPersistNodePosition: (nodeId: string, x: number, y: number) => Promise<boolean>;
   onAutoLayout: () => Promise<void>;
   onOpenAddNodeModal: () => void;
   onOpenAddEdgeModal: () => void;
@@ -123,7 +124,7 @@ function OsaiTopologyNode({ data, selected }: NodeProps<OsaiFlowNode>) {
         <div className="flex flex-wrap gap-1 pt-0.5">
           {data.ports.slice(0, 3).map((p) => (
             <span key={p} className="badge badge-xs badge-ghost font-mono">
-              :{p}
+              :{p.replace(/^:/, "")}
             </span>
           ))}
           {data.ai_endpoints.length > 0 && (
@@ -156,6 +157,7 @@ function TopologyCanvasInner({
   snapshot,
   selectedNodeId,
   onSelectNode,
+  onClearSelection,
   onPersistNodePosition,
   onAutoLayout,
   onOpenAddNodeModal,
@@ -163,17 +165,33 @@ function TopologyCanvasInner({
 }: NetworkTopologyViewProps) {
   const { fitView } = useReactFlow();
   const [layingOut, setLayingOut] = useState(false);
-  const isDraggingRef = useRef(false);
+  const draggingNodeIdRef = useRef<string | null>(null);
+  const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const pendingPositionsRef = useRef<Map<string, { x: number; y: number }>>(
+    new Map()
+  );
+  const fitViewTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (fitViewTimerRef.current !== null) {
+        window.clearTimeout(fitViewTimerRef.current);
+      }
+    };
+  }, []);
 
   const flowNodes: OsaiFlowNode[] = useMemo(
     () =>
-      snapshot.topology.nodes.map((n) => ({
-        id: n.id,
-        type: "osaiNode",
-        position: { x: n.x, y: n.y },
-        selected: n.id === selectedNodeId,
-        data: { ...n },
-      })),
+      snapshot.topology.nodes.map((n) => {
+        const pendingPos = pendingPositionsRef.current.get(n.id);
+        return {
+          id: n.id,
+          type: "osaiNode",
+          position: pendingPos ?? { x: n.x, y: n.y },
+          selected: n.id === selectedNodeId,
+          data: { ...n },
+        };
+      }),
     [snapshot.topology.nodes, selectedNodeId]
   );
 
@@ -216,36 +234,84 @@ function TopologyCanvasInner({
   const [nodes, setNodes, onNodesChange] = useNodesState<OsaiFlowNode>(flowNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flowEdges);
 
+  // Merge live snapshot updates while preserving React Flow measured dimensions and active drags
   useEffect(() => {
-    if (isDraggingRef.current) return;
-    setNodes(flowNodes);
+    setNodes((prev) => {
+      const prevById = new Map(prev.map((n) => [n.id, n]));
+      return flowNodes.map((next) => {
+        const existing = prevById.get(next.id);
+        if (!existing) return next;
+        const isBeingDragged = draggingNodeIdRef.current === next.id;
+        return {
+          ...existing,
+          ...next,
+          position: isBeingDragged ? existing.position : next.position,
+          dragging: existing.dragging,
+          measured: existing.measured,
+        };
+      });
+    });
   }, [flowNodes, setNodes]);
 
   useEffect(() => {
     setEdges(flowEdges);
   }, [flowEdges, setEdges]);
 
-  const handleNodeDragStart = useCallback(() => {
-    isDraggingRef.current = true;
+  const handleNodeDragStart = useCallback((_event: unknown, node: OsaiFlowNode) => {
+    draggingNodeIdRef.current = node.id;
+    dragStartPosRef.current = {
+      x: Math.round(node.position.x),
+      y: Math.round(node.position.y),
+    };
   }, []);
 
   const handleNodeDragStop = useCallback(
     (_event: unknown, node: OsaiFlowNode) => {
-      isDraggingRef.current = false;
-      onPersistNodePosition(
-        node.id,
-        Math.round(node.position.x),
-        Math.round(node.position.y)
-      );
+      const nextX = Math.round(node.position.x);
+      const nextY = Math.round(node.position.y);
+      const startPos = dragStartPosRef.current;
+      draggingNodeIdRef.current = null;
+      dragStartPosRef.current = null;
+
+      if (startPos && startPos.x === nextX && startPos.y === nextY) {
+        return;
+      }
+
+      pendingPositionsRef.current.set(node.id, { x: nextX, y: nextY });
+      void onPersistNodePosition(node.id, nextX, nextY).then((ok) => {
+        const cur = pendingPositionsRef.current.get(node.id);
+        if (cur && cur.x === nextX && cur.y === nextY) {
+          pendingPositionsRef.current.delete(node.id);
+        }
+        if (!ok) {
+          // Revert node back to server coordinates on persistence failure
+          setNodes((prev) =>
+            prev.map((n) => {
+              if (n.id !== node.id) return n;
+              const serverNode = snapshot.topology.nodes.find((sn) => sn.id === node.id);
+              return serverNode
+                ? { ...n, position: { x: serverNode.x, y: serverNode.y } }
+                : n;
+            })
+          );
+        }
+      });
     },
-    [onPersistNodePosition]
+    [onPersistNodePosition, setNodes, snapshot.topology.nodes]
   );
 
   const handleAutoLayoutClick = async () => {
     setLayingOut(true);
+    pendingPositionsRef.current.clear();
     try {
       await onAutoLayout();
-      window.setTimeout(() => void fitView({ padding: 0.2 }), 150);
+      if (fitViewTimerRef.current !== null) {
+        window.clearTimeout(fitViewTimerRef.current);
+      }
+      fitViewTimerRef.current = window.setTimeout(() => {
+        fitViewTimerRef.current = null;
+        void fitView({ padding: 0.2 });
+      }, 150);
     } finally {
       setLayingOut(false);
     }
@@ -316,8 +382,10 @@ function TopologyCanvasInner({
           onEdgesChange={onEdgesChange}
           nodeTypes={NODE_TYPE_REGISTRY}
           onNodeClick={(_e, node) => onSelectNode(node.id)}
+          onPaneClick={onClearSelection}
           onNodeDragStart={handleNodeDragStart}
           onNodeDragStop={handleNodeDragStop}
+          deleteKeyCode={null}
           colorMode="dark"
           fitView
           fitViewOptions={{ padding: 0.28 }}

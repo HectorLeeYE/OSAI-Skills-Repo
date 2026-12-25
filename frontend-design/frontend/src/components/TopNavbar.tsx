@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -24,21 +24,31 @@ interface TopNavbarProps {
   analyzing: boolean;
   onOpenSettings: () => void;
   onOpenPreflight: () => void;
+  onOpenReadiness: () => void;
   wsConnected: boolean;
 }
 
-function formatCountdown(examStart: string | null, durationHours: number): string {
-  if (!examStart) return `${durationHours}h window`;
-  const startMs = Date.parse(examStart);
-  if (Number.isNaN(startMs)) return `${durationHours}h window`;
-  const endMs = startMs + durationHours * 3600 * 1000;
-  const diffSec = Math.floor((endMs - Date.now()) / 1000);
-  if (diffSec <= 0) return "00:00:00 elapsed";
-  const hrs = Math.floor(diffSec / 3600);
-  const mins = Math.floor((diffSec % 3600) / 60);
-  const secs = diffSec % 60;
+function formatDurationHms(totalSeconds: number): string {
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(hrs)}:${pad(mins)}:${pad(secs)} left`;
+  return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+}
+
+function formatCountdown(examStart: string | null, durationHours: number, nowMs: number): string {
+  const safeHours = durationHours > 0 ? durationHours : 24;
+  if (!examStart) return `${safeHours}h window`;
+  const startMs = Date.parse(examStart);
+  if (Number.isNaN(startMs)) return `${safeHours}h window`;
+  if (nowMs < startMs) {
+    const untilStartSec = Math.ceil((startMs - nowMs) / 1000);
+    return `Starts in ${formatDurationHms(untilStartSec)}`;
+  }
+  const endMs = startMs + safeHours * 3600 * 1000;
+  const diffSec = Math.floor((endMs - nowMs) / 1000);
+  if (diffSec <= 0) return "00:00:00 elapsed";
+  return `${formatDurationHms(diffSec)} left`;
 }
 
 export function TopNavbar({
@@ -50,23 +60,33 @@ export function TopNavbar({
   analyzing,
   onOpenSettings,
   onOpenPreflight,
+  onOpenReadiness,
   wsConnected,
 }: TopNavbarProps) {
-  const [tick, setTick] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const snapshotReceivedAtRef = useRef<number>(Date.now());
+  const lastGeneratedAtRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  void tick;
+  useEffect(() => {
+    if (snapshot?.generated_at && snapshot.generated_at !== lastGeneratedAtRef.current) {
+      lastGeneratedAtRef.current = snapshot.generated_at;
+      snapshotReceivedAtRef.current = Date.now();
+    }
+  }, [snapshot?.generated_at]);
 
   const engagementName =
     snapshot?.targets_config.engagement.name || "OSAI Mission Control";
+  const engagementMode =
+    snapshot?.targets_config.engagement.mode || "evidence-only";
   const examStart = snapshot?.targets_config.engagement.exam_start ?? null;
   const durationHours =
     snapshot?.targets_config.engagement.duration_hours ?? 24;
-  const countdownText = formatCountdown(examStart, durationHours);
+  const countdownText = formatCountdown(examStart, durationHours, nowMs);
 
   const preflight = snapshot?.preflight;
   const preflightLabel = !preflight?.present
@@ -76,10 +96,18 @@ export function TopNavbar({
       : "Pre-Flight Failed";
 
   const kaliStatus = snapshot?.kali.status ?? "offline";
-  const kaliAge =
+  const elapsedSinceSnapSec = Math.max(0, (nowMs - snapshotReceivedAtRef.current) / 1000);
+  const liveKaliAgeSec =
     snapshot?.kali.age_seconds != null
-      ? `${Math.max(0, Math.round(snapshot.kali.age_seconds))}s`
-      : "offline";
+      ? Math.max(
+          0,
+          Math.round(
+            snapshot.kali.age_seconds +
+              (kaliStatus === "offline" ? 0 : elapsedSinceSnapSec)
+          )
+        )
+      : null;
+  const kaliAge = liveKaliAgeSec != null ? `${liveKaliAgeSec}s` : "offline";
 
   const pulseState = snapshot?.agent_pulse.state ?? "offline";
   const agentName = snapshot?.agent_pulse.agent || "Agent";
@@ -93,6 +121,13 @@ export function TopNavbar({
           : "Deterministic";
 
   const listenersCount = snapshot?.kali.listeners.length ?? 0;
+  const writerStatus = snapshot?.report_agent?.status ?? "missing";
+  const writerDotClass =
+    writerStatus === "active"
+      ? "status status-xs status-success"
+      : writerStatus === "stale"
+        ? "status status-xs status-warning"
+        : "status status-xs status-neutral";
 
   const preflightBtnClass = !preflight?.present
     ? "badge badge-sm badge-ghost gap-1 cursor-pointer shrink-0"
@@ -157,6 +192,12 @@ export function TopNavbar({
             {preflight?.passed ? "OK" : "PF"}
           </span>
         </button>
+
+        {engagementMode === "off" && (
+          <span className="badge badge-xs badge-ghost font-mono shrink-0">
+            MODE=off
+          </span>
+        )}
       </div>
 
       <div className="order-3 lg:order-2 w-full lg:w-auto flex justify-center shrink-0">
@@ -192,7 +233,7 @@ export function TopNavbar({
       </div>
 
       <div className="order-2 lg:order-3 flex items-center gap-2 shrink-0 justify-end">
-        <div className="hidden 2xl:flex items-center gap-1.5 text-xs font-mono tabular-nums text-base-content/80 bg-base-300/70 px-2 py-1 rounded-field shrink-0">
+        <div className="hidden lg:flex items-center gap-1.5 text-xs font-mono tabular-nums text-base-content/80 bg-base-300/70 px-2 py-1 rounded-field shrink-0">
           <Clock className="size-3.5 text-base-content/70" aria-hidden="true" />
           <span>{countdownText}</span>
         </div>
@@ -206,9 +247,22 @@ export function TopNavbar({
           <span className="hidden 2xl:inline-flex badge badge-sm badge-ghost gap-1.5 font-mono shrink-0">
             <span className={pulseDotClass} />
             <span>
-              {agentName}: {pulseState.replace("_", " ")}
+              {agentName}: {pulseState.replace(/_/g, " ")}
             </span>
           </span>
+
+          {engagementMode !== "off" && (
+            <button
+              type="button"
+              onClick={onOpenReadiness}
+              className="hidden 2xl:inline-flex badge badge-sm badge-ghost gap-1.5 font-mono shrink-0 cursor-pointer"
+              aria-label={`Report writer status: ${writerStatus}`}
+              title="Open Report Readiness & Report Agent status drawer"
+            >
+              <span className={writerDotClass} />
+              <span>Writer: {writerStatus === "missing" ? "idle" : writerStatus}</span>
+            </button>
+          )}
 
           <span className="hidden 2xl:inline-flex badge badge-sm badge-ghost gap-1.5 font-mono shrink-0">
             <Cpu className="size-3" aria-hidden="true" />

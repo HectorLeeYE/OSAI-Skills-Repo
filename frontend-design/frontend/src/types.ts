@@ -20,6 +20,7 @@ export interface PublicSettings {
 
 export interface EngagementMeta {
   name: string;
+  mode?: "evidence-only" | "full" | "off";
   exam_start: string | null;
   duration_hours: number;
   timezone?: string | null;
@@ -157,12 +158,40 @@ export interface WorkingReportStep {
   target: string;
   title: string;
   summary: string;
+  has_prose?: boolean;
   command: string;
   output: string;
   code_files: string[];
   screenshots: string[];
   flags: string[];
   findings: Array<{ text: string }>;
+}
+
+export interface FlagRecord {
+  id: string;
+  time: string;
+  hostname: string;
+  ip: string;
+  flag_name: string;
+  flag_contents: string;
+  target: string;
+  in_working_report: boolean;
+  source: "flags.txt" | "working_report";
+}
+
+export interface ReportAgentStatus {
+  present: boolean;
+  last_pass_ts: string | null;
+  age_seconds: number | null;
+  status: "active" | "stale" | "missing";
+  pass_count: number;
+  latest_summary: string;
+  reported_gaps: string[];
+  report_md_exists: boolean;
+  report_md_size_bytes: number;
+  report_md_updated_ts: string | null;
+  skeleton_steps_count: number;
+  prose_steps_count: number;
 }
 
 export interface LintIssue {
@@ -207,6 +236,7 @@ export interface TargetSummary {
   attempts_total: number;
   failed_attempts: number;
   report_gaps: number;
+  cleanup?: string;
 }
 
 export interface NudgeRecord {
@@ -310,6 +340,8 @@ export interface DashboardSnapshot {
   vector_coverage: VectorCoverage[];
   activity_feed: ActivityEntry[];
   confirmed_steps: WorkingReportStep[];
+  flags: FlagRecord[];
+  report_agent: ReportAgentStatus;
   report_readiness: ReportReadinessTarget[];
   overall_readiness_pct: number;
   total_report_gaps: number;
@@ -318,11 +350,13 @@ export interface DashboardSnapshot {
   nudges: NudgeRecord[];
   topology: TopologyGraph;
   observer: ObserverInsights;
+  handoff_block: string;
   kpi: {
     targets_total: number;
     targets_flagged: number;
     objectives_total: number;
     objectives_done: number;
+    flags_captured?: number;
     confirmed_steps: number;
     failed_retries: number;
     listeners_count: number;

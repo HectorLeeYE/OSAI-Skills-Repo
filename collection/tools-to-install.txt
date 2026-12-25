@@ -1,0 +1,77 @@
+# tools-to-install.txt - Kali PRE-EXAM provisioning list
+#
+# Purpose: an LLM parses this file and installs everything BEFORE the exam.
+# Execute top to bottom, once. Format per line:
+#     <name> | <install command> | <notes>
+# Lines starting with # are comments. Do not reorder sections.
+#
+# EXAM-DAY RULE: during the OSAI exam the agent must NOT reinstall/update any
+# tool that is already present (collection/tools-locations.md AGENT RULE 2).
+# Installing is allowed ONLY for tools that are missing, using exactly the
+# command in this file for that tool (AGENT RULE 3). This file is therefore
+# both the pre-exam provisioning list AND the canonical fallback installer.
+# After installing anything, fill the paths into collection/tools-locations.md.
+#
+# Target: Kali Linux rolling (x86_64). Run as a user with sudo.
+
+## 1) Base update
+apt-update | sudo apt-get update && sudo apt-get upgrade -y | base for everything below
+timesync | sudo timedatectl set-ntp true | flags.txt timestamps come from Kali `date` - the clock MUST be right before the exam
+
+## 2) apt packages (core recon / network / evidence)
+nmap | sudo apt-get install -y nmap | port scanning (collection/reconnaissance.md)
+masscan | sudo apt-get install -y masscan | optional, loud - recon only
+ffuf | sudo apt-get install -y ffuf | web/AI endpoint fuzzing
+feroxbuster | sudo apt-get install -y feroxbuster | alternative fuzzer
+gobuster | sudo apt-get install -y gobuster | alternative dir/DNS fuzzer
+seclists | sudo apt-get install -y seclists | wordlists (usually /usr/share/seclists)
+proxychains-ng | sudo apt-get install -y proxychains-ng | SOCKS proxying (binary: proxychains4)
+socat | sudo apt-get install -y socat | port relays
+jq | sudo apt-get install -y jq | JSON parsing in pipelines
+rlwrap | sudo apt-get install -y rlwrap | readline wrapper for nc listeners
+curl-git-unzip | sudo apt-get install -y curl git unzip ca-certificates | download/extract tooling
+dnsutils | sudo apt-get install -y dnsutils | dig/nslookup for recon
+smbclient | sudo apt-get install -y smbclient | SMB share access
+netexec | sudo apt-get install -y netexec | post-auth enumeration (shares etc.); prereq for credspray (nxc binary). NOT for spraying - use credspray
+credspray | git clone https://github.com/strikoder/CredSpray.git /opt/osai-tools/CredSpray && chmod +x /opt/osai-tools/CredSpray/credspray.sh && sudo ln -sf /opt/osai-tools/CredSpray/credspray.sh /usr/local/bin/credspray | credential spraying/validation (spray + no-spray, password/hash files); nxc prerequisite comes from the apt netexec package - do NOT pip install netexec over it
+python3-impacket | sudo apt-get install -y python3-impacket | impacket-* (secretsdump, mssqlclient, GetUserSPNs, ...)
+evil-winrm | sudo apt-get install -y evil-winrm | WinRM shell
+freerdp3 | sudo apt-get install -y freerdp3 | RDP client (xfreerdp3)
+flameshot | sudo apt-get install -y flameshot | screenshots (skill 12: flameshot screen -p only)
+tmux | sudo apt-get install -y tmux | dashboard nudge delivery target (targets.txt tmux_target)
+openvpn | sudo apt-get install -y openvpn | connect to the exam network with the OffSec-provided .ovpn
+
+## 3) apt packages (build / compile toolchain for payloads)
+golang | sudo apt-get install -y golang-go | needed for go install below
+mingw | sudo apt-get install -y gcc-mingw-w64-x86-64 | x86_64-w64-mingw32-gcc for C loaders
+mono-mcs | sudo apt-get install -y mono-mcs | mcs C# compiler for shell generators
+python-pip-pipx | sudo apt-get install -y python3-pip pipx python3-venv | pipx for python tools
+nodejs-npm | sudo apt-get install -y nodejs npm | promptfoo
+
+## 4) Go installs (tunnels)
+gopath-path | echo 'export PATH=$PATH:$(go env GOPATH)/bin' >> ~/.bashrc && source ~/.bashrc | put go-installed binaries on PATH
+chisel | go install github.com/jpillora/chisel/cmd/chisel@latest | reverse SOCKS tunnels (collection/pivoting.md)
+ligolo-proxy | go install github.com/nicocha30/ligolo-ng/cmd/proxy@latest | ligolo-ng proxy
+ligolo-agent | go install github.com/nicocha30/ligolo-ng/cmd/agent@latest | ligolo-ng agent (also copied to footholds)
+
+## 5) pipx / npm (AI testing tools - explicitly allowed by OSAI rules, skill 00 section 4)
+garak | pipx install garak | LLM vulnerability scanner
+pyrit | pipx install pyrit | Microsoft PyRIT AI red-team framework
+promptfoo | sudo npm install -g promptfoo | prompt-injection evaluation
+enum4linux-ng | pipx install enum4linux-ng | optional SMB/AD enumeration
+
+## 6) C2 (install before the exam; exam-day use via collection/c2-sliver.md)
+sliver | curl -sL https://sliver.sh/install -o /tmp/sliver-install.sh && sudo bash /tmp/sliver-install.sh | official Sliver server+client installer (verified at sliver.sh)
+
+## 7) GitHub release downloads (store under /opt/osai-tools, register paths in tools-locations.md)
+osai-tools-dir | sudo mkdir -p /opt/osai-tools && sudo chown $USER /opt/osai-tools | fixed download location
+sharphound | curl -sL https://github.com/SpecterOps/SharpHound/releases/latest/download/SharpHound.exe -o /opt/osai-tools/SharpHound.exe | BloodHound collector (run on Windows targets, results back to Kali)
+
+## 8) Windows-side binaries staged ON KALI (downloaded here, executed on targets only)
+procdump64 | curl -sL https://download.sysinternals.com/files/Procdump.zip -o /tmp/Procdump.zip && cd /tmp && unzip -o Procdump.zip procdump64.exe && mv procdump64.exe /opt/osai-tools/ | Sysinternals process dump (skill 11 pattern)
+
+## 9) BloodHound CE (optional, heavy - needs Docker)
+docker | sudo apt-get install -y docker.io docker-compose-plugin && sudo systemctl enable --now docker && sudo usermod -aG docker $USER | only if you plan BloodHound CE; log out/in after
+bloodhound-ce | docker compose -f <BloodHoundCE docker-compose.yml from https://github.com/SpecterOps/BloodHound> up -d | optional; plain LDAP + netexec often suffices on OSAI
+
+# END OF LIST - after this: fill collection/tools-locations.md paths, then run its pre-exam verification checklist

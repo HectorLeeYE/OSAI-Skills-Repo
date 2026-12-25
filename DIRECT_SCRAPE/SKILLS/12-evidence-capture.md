@@ -63,13 +63,20 @@ After EVERY attempt (success or failure), capture in this order:
 ### 2.1 Activity log - `activity-log-<target>.md`
 
 - EVERY attempt, exact command, status. Commands only - NO outputs, NO images.
-- Template entry:
+- Template entry (EXACT shape - the dashboard parser
+  `frontend-design/backend/parsers.py` only reads `### [time] title [STATUS]`
+  headers with `**Action**`/`**Command**` bullets; any other shape is
+  invisible to the dashboard):
 
 ```text
-## <YYYY-MM-DD HH:MM> - <short attempt title>
-COMMAND: <exact command>
-STATUS: <success / failed / partial - one line>
+### [<YYYY-MM-DD HH:MM>] <short attempt title> [<SUCCESS|FAILED|INFO>]
+- **Action**: <one line - what was attempted and why>
+- **Command**: `<exact command>`
 ```
+
+- Status values: `SUCCESS`, `FAILED`, `INFO` (use `INFO` for partial results
+  and dead-end notes). Multi-line commands may go in a fenced code block
+  directly under the entry instead of the `**Command**` line.
 
 ### 2.2 Skeleton working-report - `working-report-<target>.md`
 
@@ -88,7 +95,7 @@ N) <one-line title>
 <ASCII-clean output, decisive lines only>
 ```
 
-![N-Description](screenshots/<target>/<NN-slug>.png))
+![N-Description](screenshots/<target>/<NN-slug>.png)
 
 Scripts used: `code/<target>/<script>`
 ````
@@ -107,9 +114,12 @@ Scripts used: `code/<target>/<script>`
   `flameshot gui`.
 - Every screenshot must show: command or URL, relevant output, and target
   identity (target address visible); privilege context where relevant.
-- Stable filenames, e.g. `chain1-01-entry-recon.png`,
-  `chain1-02-entry-rce.png`, `chain1-03-entry-identity.png`,
-  `chain1-04-entry-objective.png`.
+- Stable filenames per `report-skills.md` section 2 (the format single source
+  of truth): `<NN>-<slug>.png` where NN matches the step number, e.g.
+  `01-entry-recon.png`, `02-entry-rce.png`, `03-entry-identity.png`,
+  `04-entry-objective.png`. On multi-vector targets use the branch prefix
+  (`A1-entry-recon.png`, `B1-entry-recon.png`). Caption and filename numbers
+  must match the step order.
 - Driver verifies ONLY flag/objective screenshots (via `read_file`); bulk
   screenshot verification is delegated to the report agent to save vision
   tokens.
@@ -165,6 +175,8 @@ CLEANUP / ROTATION:
 
 - Target address visible in EVERY screenshot.
 - Every prompt/response pair logged as you go (copy into report material).
+- Prompt/response pairs go into the skeleton working-report's output fence
+  and/or a screenshot - never into the activity log (commands only there).
 - Capture evidence EARLY - target-side logs and marker fields can be
   overwritten by later actions; re-read target files LAST so the final state
   shows your proof (evidence clobbering prevention).
@@ -197,8 +209,8 @@ When a flag or objective is obtained:
 2. Preserve the retrieval command and complete value in the activity log and
    skeleton working-report.
 3. Append the flag to `flags.txt` at the engagement root (append-only, one
-   block per flag, timestamp from KALI local time - run `date` on Kali, see
-   the time-calibration rule) in exactly this format:
+   block per flag, timestamp from KALI local time - run `date` on Kali; never
+   use target-host time for [TIME]) in exactly this format:
 
 ```text
 [TIME]          YYYY-MM-DD HH:MM:SS <TZ>   (Kali `date` output at discovery)
@@ -222,13 +234,18 @@ When a flag or objective is obtained:
 - Load ONE technique skill at a time from `DIRECT_SCRAPE/SKILLS/` according to
   the skill 00 section 8 selection matrix; unload mentally when pivoting to a
   different target type. Skills are standalone - no external files needed.
+- Phase skills in `collection/` (reconnaissance, priv-esc, pivoting, c2-sliver,
+  payload-zero-loader) are the canonical operational quick-reference for phase
+  orchestration, tool defaults, and C2/packing commands;
+  `collection/tools-locations.md` lists fixed tool paths (no downloads during
+  the exam). Precedence across all documents: `collection/README.md`.
 
 ## 8. Handoff / Evidence-Package Contract
 
 Whenever the report agent (or any session) takes over, the package is:
-`targets.txt` + `targets.md` + `credentials.md` + `activity-log-*.md` +
-`working-report-*.md` (skeletons) + `screenshots/` + `code/` + this handoff
-block, kept current at the engagement root:
+`targets.txt` + `flags.txt` + `targets.md` + `credentials.md` +
+`activity-log-*.md` + `working-report-*.md` (skeletons) + `screenshots/` +
+`code/` + this handoff block, kept current at the engagement root:
 
 ```text
 OBJECTIVE:

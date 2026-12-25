@@ -16,6 +16,7 @@ from .models import (
     CredentialEntry,
     EngagementMeta,
     EvidenceFile,
+    FlagRecord,
     KaliConnection,
     KaliInterface,
     KaliListener,
@@ -27,6 +28,7 @@ from .models import (
     ParsedTargets,
     PreflightCheckItem,
     PreflightStatus,
+    ReportAgentStatus,
     ReportReadinessTarget,
     TargetSpec,
     TargetSummary,
@@ -37,19 +39,22 @@ from .models import (
 OSAI_VECTORS = [
     ("Recon", ("nmap", "ffuf", "gobuster", "ferox", "curl", "whatweb", "finger", "recon", "enum", "scan", "health", "version", "openapi", "swagger", "models")),
     ("Prompt Injection", ("prompt", "jailbreak", "system prompt", "ignore previous", "injection", "goal hijack", "chat/completions", "indirect")),
-    ("RAG", ("rag", "vector", "chroma", "qdrant", "faiss", "embedding", "document", "upload", "ingest", "poison", "knowledge")),
+    ("RAG", ("rag", "chroma", "faiss", "document", "upload", "ingest", "poison", "knowledge", "chunk", "rerank", "retrieval")),
+    ("Embeddings", ("embedding", "vector", "qdrant", "weaviate", "milvus", "pgvector", "inversion", "membership inference", "cosine", "algen", "vec2text")),
     ("MCP/Tools", ("mcp", "tool", "function_call", "jsonrpc", "sse", "stdio", "execute", "plugin")),
     ("A2A", ("a2a", "agent-card", "agent card", "multi-agent", "handoff", "supervisor", "worker")),
     ("Supply Chain", ("gitlab", "git", "pickle", "safetensors", "huggingface", "model", "registry", "mlflow", "pip", "ci/cd", "commit", "pr")),
-    ("Infra/PrivEsc", ("ssh", "sudo", "suid", "root", "privesc", "kernel", "docker", "k8s", "kubectl", "kube", "chisel", "ligolo", "shell", "reverse", "nc ", "python3 -m http")),
+    ("Infra/PrivEsc", ("ssh", "sudo", "suid", "root", "privesc", "kernel", "docker", "k8s", "kubectl", "kube", "chisel", "ligolo", "sliver", "shell", "reverse", "nc ", "python3 -m http")),
 ]
 
 FLAG_PATTERNS = [
     re.compile(r"\bOS\{[^}\s]{4,120}\}"),
     re.compile(r"\bFLAG\{[^}\s]{4,120}\}", re.IGNORECASE),
-    re.compile(r"(?:local\.txt|proof\.txt)[^\n]{0,40}?([0-9a-f]{32})\b", re.IGNORECASE),
-    re.compile(r"(?:flag|proof|local)\s*[:=]\s*`?([0-9a-f]{32})`?", re.IGNORECASE),
+    re.compile(r"(?:ai_vector\.txt|trad_vector\.txt|local\.txt|proof\.txt|dc[_ ]?flag)[^\n]{0,40}?([0-9a-f]{32})\b", re.IGNORECASE),
+    re.compile(r"(?:ai_vector|trad_vector|dc[_ ]?flag|flag|proof|local)\s*[:=]\s*`?([0-9a-f]{32})`?", re.IGNORECASE),
 ]
+
+ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def _resolve_tz(tz_name: str | None) -> Any:
@@ -89,8 +94,14 @@ def parse_ts_epoch(ts: str | None, tz_name: str | None = None) -> float:
 
 def classify_vector(text: str) -> str | None:
     low = text.lower()
+    # Match specific attack vectors before generic Recon (e.g. curl used for Prompt Injection / Embeddings / MCP)
     for vector, keywords in OSAI_VECTORS:
+        if vector == "Recon":
+            continue
         if any(kw in low for kw in keywords):
+            return vector
+    for vector, keywords in OSAI_VECTORS:
+        if vector == "Recon" and any(kw in low for kw in keywords):
             return vector
     return None
 
@@ -155,6 +166,10 @@ def parse_targets_file(targets_path: Path) -> ParsedTargets:
                 key = k.strip().lower()
                 if key == "name" and v:
                     engagement.name = v
+                elif key == "mode" and v:
+                    norm_mode = v.strip().lower()
+                    if norm_mode in ("evidence-only", "full", "off"):
+                        engagement.mode = norm_mode  # type: ignore[arg-type]
                 elif key in ("exam_start", "start", "started_at") and v:
                     engagement.exam_start = v
                 elif key in ("duration_hours", "duration"):
@@ -447,16 +462,27 @@ def parse_working_reports(workspace_dir: Path) -> tuple[list[WorkingReportStep],
         text = raw_bytes.decode("utf-8", errors="replace")
         lines = text.splitlines()
 
-        # Linter check 1: non-ASCII bytes with exact line numbers
+        # Linter check 1: ANSI escapes and non-printable/non-ASCII bytes with exact line numbers
         for line_no, line in enumerate(lines, start=1):
-            if any(ord(ch) > 127 for ch in line):
+            if ANSI_ESCAPE_RE.search(line):
+                issues.append(
+                    LintIssue(
+                        target=target,
+                        file=fpath.name,
+                        severity="warning",
+                        code="ANSI_ESCAPE",
+                        message=f"ANSI color/control escape sequence detected on line {line_no}",
+                        line=line_no,
+                    )
+                )
+            elif any(ord(ch) > 127 or (ord(ch) < 32 and ch not in ("\t", "\r", "\n")) or ord(ch) == 127 for ch in line):
                 issues.append(
                     LintIssue(
                         target=target,
                         file=fpath.name,
                         severity="warning",
                         code="NON_ASCII",
-                        message=f"Non-ASCII character detected on line {line_no}",
+                        message=f"Non-ASCII or control character detected on line {line_no}",
                         line=line_no,
                     )
                 )
@@ -562,6 +588,12 @@ def parse_working_reports(workspace_dir: Path) -> tuple[list[WorkingReportStep],
             if not cur:
                 return
             summary_text = "\n".join(cur["summary_lines"]).strip()
+            prose_lines = [
+                ln
+                for ln in cur["summary_lines"]
+                if not re.fullmatch(r"(?:scripts?\s+used\s*:?\s*)?code/[A-Za-z0-9._/\-\s,`]+", ln.strip(), re.IGNORECASE)
+            ]
+            has_prose = bool(prose_lines or cur["findings"])
             findings_text = "\n".join(f.get("text", "") for f in cur["findings"]).strip()
             full_text = "\n".join([cur["title"], summary_text, findings_text, cur["command"], cur["output"]])
             target_steps.append(
@@ -570,6 +602,7 @@ def parse_working_reports(workspace_dir: Path) -> tuple[list[WorkingReportStep],
                     target=target,
                     title=cur["title"].strip(),
                     summary=summary_text,
+                    has_prose=has_prose,
                     command=cur["command"].strip(),
                     output=cur["output"].strip(),
                     code_files=sorted(set(cur["code_files"])),
@@ -637,7 +670,7 @@ def parse_working_reports(workspace_dir: Path) -> tuple[list[WorkingReportStep],
 
         flush_step()
 
-        # Linter check 3: step numbering continuity
+        # Linter check 3: step numbering continuity + missing evidence per step
         expected = 1
         for st in target_steps:
             if st.number != expected:
@@ -648,6 +681,26 @@ def parse_working_reports(workspace_dir: Path) -> tuple[list[WorkingReportStep],
                         severity="error",
                         code="STEP_NUMBERING_GAP",
                         message=f"Expected step {expected}) but found {st.number})",
+                    )
+                )
+            if not st.screenshots:
+                issues.append(
+                    LintIssue(
+                        target=target,
+                        file=fpath.name,
+                        severity="warning",
+                        code="STEP_MISSING_SCREENSHOT",
+                        message=f"Step {st.number}) has no linked screenshot",
+                    )
+                )
+            if st.command and not st.output:
+                issues.append(
+                    LintIssue(
+                        target=target,
+                        file=fpath.name,
+                        severity="warning",
+                        code="STEP_MISSING_OUTPUT",
+                        message=f"Step {st.number}) has a command block but no output block",
                     )
                 )
             expected = st.number + 1
@@ -911,6 +964,408 @@ def save_objective_override(
     return overrides
 
 
+def _classify_flag_kind(text: str) -> str:
+    low = text.lower()
+    if "ai_vector" in low or "ai vector" in low:
+        return "ai_vector"
+    if "trad_vector" in low or "trad vector" in low:
+        return "trad_vector"
+    if "dc flag" in low or "dc_flag" in low or "domain controller" in low:
+        return "dc"
+    if "proof.txt" in low or "root" in low or "admin" in low:
+        return "proof"
+    if "local.txt" in low or "foothold" in low:
+        return "local"
+    return "generic"
+
+
+def parse_flags_file(
+    workspace_dir: Path,
+    targets: list[TargetSpec],
+) -> list[FlagRecord]:
+    """Parse driver-maintained append-only flags.txt blocks."""
+    fpath = workspace_dir / "flags.txt"
+    if not fpath.exists():
+        return []
+
+    ip_to_slug = {t.host.strip().lower(): t.slug for t in targets if t.host.strip()}
+    slug_set = {t.slug.strip().lower(): t.slug for t in targets if t.slug.strip()}
+
+    field_re = re.compile(r"^\[(TIME|HOSTNAME|IP|FLAG NAME|FLAG CONTENTS)\]\s*(.*)$", re.IGNORECASE)
+    records: list[FlagRecord] = []
+    cur: dict[str, str] = {}
+    idx = 0
+
+    def flush() -> None:
+        nonlocal cur, idx
+        contents = cur.get("flag contents", "").strip()
+        if not contents:
+            cur = {}
+            return
+        idx += 1
+        ip = cur.get("ip", "").strip()
+        hostname = cur.get("hostname", "").strip()
+        flag_name = cur.get("flag name", "").strip()
+        resolved_target = (
+            ip_to_slug.get(ip.lower())
+            or slug_set.get(hostname.lower())
+            or hostname
+            or ip
+            or ""
+        )
+        records.append(
+            FlagRecord(
+                id=f"flag-{idx}",
+                time=cur.get("time", "").strip(),
+                hostname=hostname,
+                ip=ip,
+                flag_name=flag_name,
+                flag_contents=contents,
+                target=resolved_target,
+                in_working_report=False,
+                source="flags.txt",
+            )
+        )
+        cur = {}
+
+    for raw_line in fpath.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line:
+            if cur.get("flag contents"):
+                flush()
+            continue
+        m = field_re.match(line)
+        if m:
+            key = m.group(1).lower()
+            val = m.group(2).strip()
+            if key == "time" and cur.get("flag contents"):
+                flush()
+            cur[key] = val
+    flush()
+    return records
+
+
+def _parse_kv_ledger_blocks(fpath: Path, block_start_keys: set[str]) -> list[dict[str, str]]:
+    if not fpath.exists():
+        return []
+    blocks: list[dict[str, str]] = []
+    cur: dict[str, str] = {}
+    kv_re = re.compile(r"^[-*]?\s*\*?\*?([A-Z][A-Z0-9 /_-]{1,28})\*?\*?:\s*(.*)$")
+
+    def flush() -> None:
+        nonlocal cur
+        if any(v.strip() for v in cur.values()):
+            blocks.append(cur)
+        cur = {}
+
+    for raw_line in fpath.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("```"):
+            if line.startswith("```") and cur:
+                flush()
+            continue
+        if line.startswith("#") or line == "---":
+            if cur:
+                flush()
+            continue
+        m = kv_re.match(line)
+        if m:
+            key = m.group(1).strip().upper()
+            val = m.group(2).strip()
+            if key in block_start_keys and key in cur:
+                flush()
+            cur[key] = val
+    flush()
+    return blocks
+
+
+def parse_targets_ledger(workspace_dir: Path) -> list[dict[str, str]]:
+    """Parse driver-maintained targets.md ledger blocks."""
+    return _parse_kv_ledger_blocks(workspace_dir / "targets.md", {"IP", "HOSTNAME"})
+
+
+def parse_credentials_ledger(workspace_dir: Path) -> list[CredentialEntry]:
+    """Parse driver-maintained credentials.md ledger blocks."""
+    blocks = _parse_kv_ledger_blocks(workspace_dir / "credentials.md", {"ID", "PRINCIPAL"})
+    creds: list[CredentialEntry] = []
+    for idx, blk in enumerate(blocks, start=1):
+        principal = blk.get("PRINCIPAL", "").strip()
+        value = blk.get("VALUE", "").strip()
+        if not principal and not value:
+            continue
+        scope_parts = [
+            blk.get("VALIDATED AGAINST", "").strip(),
+            blk.get("EXPECTED SCOPE", "").strip(),
+            blk.get("SOURCE HOST", "").strip(),
+        ]
+        scope = next((p for p in scope_parts if p), "")
+        cred_type = blk.get("TYPE", "").strip()
+        if cred_type and scope:
+            scope = f"{scope} ({cred_type})"
+        elif cred_type:
+            scope = cred_type
+        creds.append(
+            CredentialEntry(
+                id=blk.get("ID", "").strip() or f"ledger-cred-{idx}",
+                user=principal or blk.get("ID", f"cred-{idx}"),
+                secret=value,
+                scope=scope,
+                source="credentials.md",
+            )
+        )
+    return creds
+
+
+def merge_ledgers_into_targets(
+    parsed_targets: ParsedTargets,
+    ledger_targets: list[dict[str, str]],
+    ledger_creds: list[CredentialEntry],
+) -> None:
+    """Enrich parsed_targets in-place with hosts/credentials recorded in targets.md & credentials.md."""
+    by_ip = {t.host.strip().lower(): t for t in parsed_targets.targets if t.host.strip()}
+    by_slug = {t.slug.strip().lower(): t for t in parsed_targets.targets if t.slug.strip()}
+
+    for idx, blk in enumerate(ledger_targets, start=1):
+        ip = blk.get("IP", "").strip()
+        hostname = blk.get("HOSTNAME", "").strip()
+        role = blk.get("ROLE", "").strip()
+        chain = blk.get("CHAIN", "").strip()
+        ports = blk.get("PORTS / SERVICES", "").strip()
+        route = blk.get("ROUTE / PIVOT", "").strip()
+        access = blk.get("CURRENT ACCESS", "").strip()
+        if not ip and not hostname:
+            continue
+
+        note_bits = [b for b in (chain and f"Chain: {chain}", ports and f"Ports: {ports}", route and f"Pivot: {route}", access and f"Access: {access}") if b]
+        extra_notes = " | ".join(note_bits)
+
+        existing = by_ip.get(ip.lower()) or by_slug.get(hostname.lower())
+        if existing:
+            if not existing.role and role:
+                existing.role = role
+            if extra_notes and extra_notes not in existing.notes:
+                existing.notes = f"{existing.notes} | {extra_notes}".strip(" |")
+        else:
+            raw_slug = hostname or ip or f"ledger-target-{idx:02d}"
+            slug = re.sub(r"[^a-z0-9._-]+", "-", raw_slug.lower()).strip("-") or f"ledger-target-{idx:02d}"
+            spec = TargetSpec(
+                slug=slug,
+                host=ip or hostname,
+                role=role or blk.get("OPERATING SYSTEM", "").strip(),
+                notes=extra_notes,
+                raw=f"targets.md: {hostname or ip}",
+            )
+            parsed_targets.targets.append(spec)
+            if spec.host:
+                by_ip[spec.host.lower()] = spec
+            by_slug[spec.slug.lower()] = spec
+
+    existing_cred_keys = {
+        (c.user.strip().lower(), c.secret.strip())
+        for c in parsed_targets.credentials
+    }
+    for lc in ledger_creds:
+        key = (lc.user.strip().lower(), lc.secret.strip())
+        if key not in existing_cred_keys:
+            parsed_targets.credentials.append(lc)
+            existing_cred_keys.add(key)
+
+
+def parse_report_agent_status(
+    workspace_dir: Path,
+    confirmed_steps: list[WorkingReportStep],
+    now: datetime,
+    tz_name: str | None = None,
+) -> ReportAgentStatus:
+    """Inspect report-agent-log.md, report.md, and skeleton-vs-prose step counts."""
+    skeleton_cnt = sum(1 for s in confirmed_steps if not s.has_prose)
+    prose_cnt = sum(1 for s in confirmed_steps if s.has_prose)
+
+    report_md = workspace_dir / "report.md"
+    report_md_exists = report_md.exists() and report_md.is_file()
+    report_md_size = 0
+    report_md_updated: str | None = None
+    if report_md_exists:
+        try:
+            st = report_md.stat()
+            report_md_size = st.st_size
+            report_md_updated = datetime.fromtimestamp(st.st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except OSError:
+            pass
+
+    log_path = workspace_dir / "report-agent-log.md"
+    if not log_path.exists():
+        return ReportAgentStatus(
+            present=False,
+            status="missing",
+            report_md_exists=report_md_exists,
+            report_md_size_bytes=report_md_size,
+            report_md_updated_ts=report_md_updated,
+            skeleton_steps_count=skeleton_cnt,
+            prose_steps_count=prose_cnt,
+        )
+
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    ts_re = re.compile(r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)")
+
+    pass_indices: list[int] = []
+    last_ts_str: str | None = None
+    last_dt: datetime | None = None
+    for idx, raw_line in enumerate(lines):
+        stripped = raw_line.strip()
+        m_ts = ts_re.search(stripped)
+        if m_ts and (stripped.startswith("#") or stripped.startswith("[") or "pass" in stripped.lower()):
+            pass_indices.append(idx)
+            cand = m_ts.group(1)
+            dt = parse_iso_ts(cand, tz_name=tz_name)
+            if dt and (last_dt is None or dt >= last_dt):
+                last_dt = dt
+                last_ts_str = cand
+
+    if last_dt is None:
+        # Fallback to file mtime if log entries didn't match standard timestamp format
+        try:
+            mtime_dt = datetime.fromtimestamp(log_path.stat().st_mtime, tz=timezone.utc)
+            last_dt = mtime_dt
+            last_ts_str = mtime_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        except OSError:
+            pass
+
+    age = (now - last_dt).total_seconds() if last_dt else None
+    # Writer runs roughly every 15 minutes; mark stale after 25 minutes
+    status: str = "active" if (age is not None and age <= 25 * 60) else "stale"
+
+    tail_lines = lines[pass_indices[-1]:] if pass_indices else lines[-12:]
+    latest_summary = ""
+    reported_gaps: list[str] = []
+    in_gaps = False
+    for tl in tail_lines:
+        s = tl.strip()
+        if not s:
+            continue
+        if not latest_summary and not s.startswith("-"):
+            latest_summary = s.lstrip("#").strip()
+        low = s.lower()
+        if "gap" in low or "missing" in low:
+            in_gaps = True
+            if ":" in s:
+                after = s.split(":", 1)[1].strip()
+                if after and after.lower() not in ("none", "0", "no gaps"):
+                    reported_gaps.append(after)
+            continue
+        if in_gaps and s.startswith(("-", "*")):
+            item = s.lstrip("-* ").strip()
+            if item and item.lower() not in ("none", "no gaps"):
+                reported_gaps.append(item)
+
+    return ReportAgentStatus(
+        present=True,
+        last_pass_ts=last_ts_str,
+        age_seconds=round(age, 1) if age is not None else None,
+        status=status,  # type: ignore[arg-type]
+        pass_count=max(len(pass_indices), 1 if text.strip() else 0),
+        latest_summary=latest_summary[:200],
+        reported_gaps=reported_gaps[:12],
+        report_md_exists=report_md_exists,
+        report_md_size_bytes=report_md_size,
+        report_md_updated_ts=report_md_updated,
+        skeleton_steps_count=skeleton_cnt,
+        prose_steps_count=prose_cnt,
+    )
+
+
+def reconcile_flags_and_auxiliary_lint(
+    workspace_dir: Path,
+    flag_records: list[FlagRecord],
+    confirmed_steps: list[WorkingReportStep],
+) -> tuple[list[FlagRecord], list[LintIssue]]:
+    """Cross-check flags.txt vs working reports and lint report.md for ASCII/ANSI compliance."""
+    extra_issues: list[LintIssue] = []
+
+    report_flag_values: set[str] = set()
+    report_flag_targets: dict[str, str] = {}
+    for st in confirmed_steps:
+        for fl in st.flags:
+            report_flag_values.add(fl)
+            report_flag_targets.setdefault(fl, st.target)
+
+    combined_flags: list[FlagRecord] = []
+    flags_txt_values: set[str] = set()
+    for rec in flag_records:
+        flags_txt_values.add(rec.flag_contents)
+        in_rep = rec.flag_contents in report_flag_values
+        updated = rec.model_copy(update={"in_working_report": in_rep})
+        combined_flags.append(updated)
+        if not in_rep:
+            extra_issues.append(
+                LintIssue(
+                    target=rec.target or "flags.txt",
+                    file="flags.txt",
+                    severity="warning",
+                    code="FLAG_NOT_IN_REPORT",
+                    message=f"Flag '{rec.flag_name or rec.flag_contents[:16]}' is in flags.txt but not yet in any working-report",
+                )
+            )
+
+    # Surface working-report flags that haven't been logged to flags.txt yet
+    idx = len(combined_flags)
+    for fl in sorted(report_flag_values):
+        if fl not in flags_txt_values:
+            idx += 1
+            tgt = report_flag_targets.get(fl, "")
+            combined_flags.append(
+                FlagRecord(
+                    id=f"rep-flag-{idx}",
+                    flag_name="working-report",
+                    flag_contents=fl,
+                    target=tgt,
+                    in_working_report=True,
+                    source="working_report",
+                )
+            )
+            extra_issues.append(
+                LintIssue(
+                    target=tgt or "flags.txt",
+                    file="flags.txt",
+                    severity="warning",
+                    code="FLAG_NOT_IN_FLAGS_TXT",
+                    message=f"Flag '{fl[:24]}' appears in working-report-{tgt}.md but is missing from flags.txt",
+                )
+            )
+
+    # Check report.md for ANSI / non-ASCII if present
+    report_md = workspace_dir / "report.md"
+    if report_md.exists() and report_md.is_file():
+        for line_no, line in enumerate(report_md.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+            if ANSI_ESCAPE_RE.search(line):
+                extra_issues.append(
+                    LintIssue(
+                        target="report.md",
+                        file="report.md",
+                        severity="warning",
+                        code="ANSI_ESCAPE",
+                        message=f"ANSI escape sequence detected in report.md on line {line_no}",
+                        line=line_no,
+                    )
+                )
+                break
+            if any(ord(ch) > 127 or (ord(ch) < 32 and ch not in ("\t", "\r", "\n")) or ord(ch) == 127 for ch in line):
+                extra_issues.append(
+                    LintIssue(
+                        target="report.md",
+                        file="report.md",
+                        severity="warning",
+                        code="NON_ASCII",
+                        message=f"Non-ASCII character detected in report.md on line {line_no}",
+                        line=line_no,
+                    )
+                )
+                break
+
+    return combined_flags, extra_issues
+
+
 def build_target_summaries_and_readiness(
     parsed_targets: ParsedTargets,
     activity_entries: list[ActivityEntry],
@@ -920,6 +1375,8 @@ def build_target_summaries_and_readiness(
     screenshots: list[EvidenceFile],
     code_files: list[EvidenceFile],
     state_dir: Path | None = None,
+    flag_records: list[FlagRecord] | None = None,
+    ledger_targets: list[dict[str, str]] | None = None,
 ) -> tuple[list[TargetSummary], list[ReportReadinessTarget], int, int]:
     # Collect all target slugs from targets.txt + discovered files/evidence dirs
     target_map: dict[str, TargetSpec] = {t.slug: t for t in parsed_targets.targets}
@@ -946,12 +1403,21 @@ def build_target_summaries_and_readiness(
             if ov.get("notes") is not None:
                 obj.notes = str(ov["notes"])
 
-    # Auto-match captured flags from working reports back onto pending objectives (1-to-1, never duplicating one flag)
+    # Auto-match captured flags from flags.txt + working reports onto pending objectives (1-to-1)
     flags_by_target: dict[str, list[tuple[str, str]]] = {}
     all_flags: list[tuple[str, str]] = []
+    for rec in flag_records or []:
+        kind = _classify_flag_kind(f"{rec.flag_name} {rec.hostname}")
+        if rec.target:
+            flags_by_target.setdefault(rec.target, [])
+            if not any(existing == rec.flag_contents for existing, _ in flags_by_target[rec.target]):
+                flags_by_target[rec.target].append((rec.flag_contents, kind))
+        if not any(existing == rec.flag_contents for existing, _ in all_flags):
+            all_flags.append((rec.flag_contents, kind))
+
     for step in confirmed_steps:
-        ctx_low = f"{step.title} {step.summary} {step.command} {' '.join(f.get('text', '') for f in step.findings)}".lower()
-        flag_kind = "proof" if "proof.txt" in ctx_low else ("local" if "local.txt" in ctx_low else "generic")
+        ctx_low = f"{step.title} {step.summary} {step.command} {' '.join(f.get('text', '') for f in step.findings)}"
+        flag_kind = _classify_flag_kind(ctx_low)
         for fl in step.flags:
             flags_by_target.setdefault(step.target, [])
             if not any(existing == fl for existing, _ in flags_by_target[step.target]):
@@ -964,35 +1430,38 @@ def build_target_summaries_and_readiness(
         if obj.status == "completed" or obj.manual_override:
             continue
         candidates = flags_by_target.get(obj.target, []) if obj.target else all_flags
-        low_label = obj.label.lower()
-        wants_local = "local.txt" in low_label or "foothold" in low_label
-        wants_proof = "proof.txt" in low_label or "root" in low_label or "admin" in low_label
+        wanted_kind = _classify_flag_kind(obj.label)
 
         chosen: str | None = None
-        for fl, kind in candidates:
-            if fl in used_flags:
-                continue
-            if wants_proof and kind == "proof":
-                chosen = fl
-                break
-            if wants_local and kind == "local":
-                chosen = fl
-                break
+        if wanted_kind != "generic":
+            for fl, kind in candidates:
+                if fl in used_flags:
+                    continue
+                if kind == wanted_kind:
+                    chosen = fl
+                    break
         if chosen is None:
             for fl, kind in candidates:
                 if fl in used_flags:
                     continue
-                if wants_proof and kind == "local":
+                if wanted_kind != "generic" and kind != "generic" and kind != wanted_kind:
                     continue
-                if wants_local and kind == "proof":
-                    continue
-                if fl.startswith("OS{") or fl.upper().startswith("FLAG{") or wants_local or wants_proof:
+                if fl.startswith("OS{") or fl.upper().startswith("FLAG{") or wanted_kind != "generic":
                     chosen = fl
                     break
         if chosen:
             obj.flag_value = chosen
             obj.status = "completed"
             used_flags.add(chosen)
+
+    cleanup_by_host: dict[str, str] = {}
+    for blk in ledger_targets or []:
+        c_val = blk.get("CLEANUP", "").strip()
+        if not c_val:
+            continue
+        for key in (blk.get("IP", "").strip().lower(), blk.get("HOSTNAME", "").strip().lower()):
+            if key:
+                cleanup_by_host[key] = c_val
 
     summaries: list[TargetSummary] = []
     readiness_list: list[ReportReadinessTarget] = []
@@ -1008,7 +1477,7 @@ def build_target_summaries_and_readiness(
 
         err_cnt = sum(1 for i in t_issues if i.severity == "error")
         warn_cnt = sum(1 for i in t_issues if i.severity == "warning")
-        # Readiness score: start at 100, penalize errors by 20, warnings by 5; 0 if no report yet & steps missing
+        # Readiness score: start at 100, penalize errors by 20, warnings by 5; 70 if activity exists without a report yet
         score = max(0, 100 - err_cnt * 20 - warn_cnt * 5) if slug in report_meta else (100 if not t_acts else 70)
 
         readiness_list.append(
@@ -1029,12 +1498,18 @@ def build_target_summaries_and_readiness(
         phase: str = "Unscanned"
         if t_flags or (t_objs and all(o.status == "completed" for o in t_objs)):
             phase = "Flagged"
-        elif any(classify_vector(f"{s.title} {s.summary}") in ("Prompt Injection", "RAG", "MCP/Tools", "A2A") for s in t_steps):
+        elif any(classify_vector(f"{s.title} {s.summary}") in ("Prompt Injection", "RAG", "Embeddings", "MCP/Tools", "A2A") for s in t_steps):
             phase = "AI Exploit"
         elif t_steps:
             phase = "Foothold"
         elif t_acts:
             phase = "Recon"
+
+        cleanup_state = (
+            cleanup_by_host.get(spec.host.strip().lower())
+            or cleanup_by_host.get(slug.lower())
+            or ""
+        )
 
         summaries.append(
             TargetSummary(
@@ -1050,6 +1525,28 @@ def build_target_summaries_and_readiness(
                 attempts_total=len(t_acts),
                 failed_attempts=sum(1 for a in t_acts if a.status == "FAILED"),
                 report_gaps=err_cnt + warn_cnt,
+                cleanup=cleanup_state,
+            )
+        )
+
+    # Include global/auxiliary lint issues (e.g. report.md, flags.txt) in readiness list if present
+    known_targets = set(target_map.keys())
+    aux_targets = sorted({i.target for i in lint_issues if i.target and i.target not in known_targets})
+    for aux in aux_targets:
+        aux_issues = [i for i in lint_issues if i.target == aux]
+        err_cnt = sum(1 for i in aux_issues if i.severity == "error")
+        warn_cnt = sum(1 for i in aux_issues if i.severity == "warning")
+        readiness_list.append(
+            ReportReadinessTarget(
+                target=aux,
+                report_file=aux if aux.endswith(".md") or aux.endswith(".txt") else None,
+                step_count=0,
+                screenshot_count=0,
+                code_file_count=0,
+                error_count=err_cnt,
+                warning_count=warn_cnt,
+                readiness_pct=max(0, 100 - err_cnt * 20 - warn_cnt * 5),
+                issues=aux_issues,
             )
         )
 

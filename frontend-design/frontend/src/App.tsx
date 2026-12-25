@@ -82,6 +82,17 @@ export function App() {
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastCounter = useRef(1);
+  const codeViewerReqId = useRef(0);
+  const settingsRef = useRef<PublicSettings | null>(null);
+  const wsConnectedRef = useRef(false);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    wsConnectedRef.current = wsConnected;
+  }, [wsConnected]);
 
   const pushToast = useCallback(
     (text: string, kind: "info" | "success" | "error" = "info") => {
@@ -94,19 +105,43 @@ export function App() {
     []
   );
 
-  // Initial REST load
+  const loadSettings = useCallback(async () => {
+    try {
+      const cfg = await fetchSettings();
+      setSettings(cfg);
+    } catch {
+      // handled by caller or retried on WS reconnect
+    }
+  }, []);
+
+  const refreshSnapshotIfDisconnected = useCallback(async () => {
+    if (wsConnectedRef.current) return;
+    try {
+      const fresh = await fetchSnapshot();
+      setSnapshot(fresh);
+    } catch {
+      // ignore fallback refresh error
+    }
+  }, []);
+
+  // Initial REST load (handle snapshot and settings independently so one failure doesn't block the other)
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchSnapshot(), fetchSettings()])
-      .then(([snap, cfg]) => {
+    Promise.allSettled([fetchSnapshot(), fetchSettings()])
+      .then(([snapRes, cfgRes]) => {
         if (cancelled) return;
-        setSnapshot(snap);
-        setSettings(cfg);
-        setLoadError(null);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setLoadError(err instanceof Error ? err.message : "Failed to load backend");
+        if (snapRes.status === "fulfilled") {
+          setSnapshot(snapRes.value);
+          setLoadError(null);
+        } else {
+          const reason = snapRes.reason;
+          setLoadError(
+            reason instanceof Error ? reason.message : "Failed to load backend"
+          );
+        }
+        if (cfgRes.status === "fulfilled") {
+          setSettings(cfgRes.value);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -128,6 +163,9 @@ export function App() {
       ws = new WebSocket(`${proto}//${window.location.host}/ws/live`);
       ws.onopen = () => {
         setWsConnected(true);
+        if (!settingsRef.current) {
+          void loadSettings();
+        }
       };
       ws.onmessage = (evt) => {
         try {
@@ -158,15 +196,44 @@ export function App() {
       if (retryTimer) window.clearTimeout(retryTimer);
       ws?.close();
     };
-  }, []);
+  }, [loadSettings]);
 
   const handleCopyText = useCallback(
     (text: string, label: string) => {
       if (!text) return;
-      navigator.clipboard
-        ?.writeText(text)
-        .then(() => pushToast(`Copied ${label} to clipboard`, "success"))
-        .catch(() => pushToast(`Unable to access clipboard for ${label}`, "error"));
+      const fallbackCopy = (): boolean => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch {
+          return false;
+        }
+      };
+
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => pushToast(`Copied ${label} to clipboard`, "success"))
+          .catch(() => {
+            if (fallbackCopy()) {
+              pushToast(`Copied ${label} to clipboard`, "success");
+            } else {
+              pushToast(`Unable to access clipboard for ${label}`, "error");
+            }
+          });
+      } else if (fallbackCopy()) {
+        pushToast(`Copied ${label} to clipboard`, "success");
+      } else {
+        pushToast(`Unable to access clipboard for ${label}`, "error");
+      }
     },
     [pushToast]
   );
@@ -175,11 +242,13 @@ export function App() {
     setAnalyzing(true);
     try {
       const res = await triggerObserverAnalyze();
+      setSnapshot((prev) => (prev ? { ...prev, observer: res } : prev));
       if (res.error) {
         pushToast(`Observer warning: ${res.error}`, "error");
       } else {
         pushToast(`Observer (${res.provider}) analysis updated`, "success");
       }
+      void refreshSnapshotIfDisconnected();
     } catch (err: unknown) {
       pushToast(
         err instanceof Error ? err.message : "Observer analysis failed",
@@ -198,6 +267,7 @@ export function App() {
       const rec = await sendNudge(trimmed, snapshot?.agent_pulse.target_hint || undefined);
       setNudgeDraft("");
       pushToast(`Nudge ${rec.id}: ${rec.detail || rec.status}`, "success");
+      void refreshSnapshotIfDisconnected();
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Failed to send nudge", "error");
     } finally {
@@ -208,12 +278,15 @@ export function App() {
   const handleConfirmInterrupt = async (
     mode: "soft_escape" | "hard_sigint",
     followup: string
-  ) => {
+  ): Promise<boolean> => {
     try {
       const rec = await sendInterrupt(mode, followup);
       pushToast(`Interrupt ${rec.id} queued (${mode})`, "success");
+      void refreshSnapshotIfDisconnected();
+      return true;
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Interrupt failed", "error");
+      return false;
     }
   };
 
@@ -221,6 +294,7 @@ export function App() {
     try {
       const rec = await resendNudge(nudgeId);
       pushToast(`Re-queued nudge ${rec.id}: ${rec.detail || rec.status}`, "success");
+      void refreshSnapshotIfDisconnected();
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Failed to resend nudge", "error");
     }
@@ -247,11 +321,14 @@ export function App() {
   };
 
   const handleOpenCodeViewer = async (relPath: string) => {
+    const reqId = ++codeViewerReqId.current;
     setCodeViewer({ relPath, content: "", loading: true });
     try {
       const content = await fetchCodeFile(relPath);
+      if (codeViewerReqId.current !== reqId) return;
       setCodeViewer({ relPath, content, loading: false });
     } catch (err: unknown) {
+      if (codeViewerReqId.current !== reqId) return;
       setCodeViewer({
         relPath,
         content: "",
@@ -261,21 +338,33 @@ export function App() {
     }
   };
 
+  const handleCloseCodeViewer = () => {
+    codeViewerReqId.current++;
+    setCodeViewer(null);
+  };
+
   const handleSelectNode = (nodeId: string) => {
     setSelectedNodeId(nodeId);
     setDrawerMode("node");
   };
 
+  const handleClearNodeSelection = useCallback(() => {
+    setSelectedNodeId(null);
+    setDrawerMode((prev) => (prev === "node" ? "none" : prev));
+  }, []);
+
   const handlePersistNodePosition = useCallback(
-    async (nodeId: string, x: number, y: number) => {
+    async (nodeId: string, x: number, y: number): Promise<boolean> => {
       try {
         const updated = await saveTopologyNode(nodeId, { x, y, pinned: true });
         setSnapshot(updated);
+        return true;
       } catch (err: unknown) {
         pushToast(
           err instanceof Error ? err.message : "Failed to save node position",
           "error"
         );
+        return false;
       }
     },
     [pushToast]
@@ -284,23 +373,32 @@ export function App() {
   const handleSaveNodeOverride = async (
     nodeId: string,
     patch: Partial<TopologyNodeData> & { deleted?: boolean }
-  ) => {
+  ): Promise<boolean> => {
     try {
       const updated = await saveTopologyNode(nodeId, patch);
       setSnapshot(updated);
-      pushToast(`Saved topology override for ${nodeId}`, "success");
+      if (patch.deleted) {
+        setSelectedNodeId((prev) => (prev === nodeId ? null : prev));
+        pushToast(`Deleted custom node ${nodeId}`, "info");
+      } else {
+        pushToast(`Saved topology override for ${nodeId}`, "success");
+      }
+      return true;
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Save failed", "error");
+      return false;
     }
   };
 
-  const handleResetNodePosition = async (nodeId: string) => {
+  const handleResetNodePosition = async (nodeId: string): Promise<boolean> => {
     try {
       const updated = await resetTopologyNodePosition(nodeId);
       setSnapshot(updated);
       pushToast(`Reset pinned position for ${nodeId}`, "info");
+      return true;
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Reset failed", "error");
+      return false;
     }
   };
 
@@ -315,23 +413,27 @@ export function App() {
     }
   };
 
-  const handleAddEdge = async (edge: TopologyEdgeData) => {
+  const handleAddEdge = async (edge: TopologyEdgeData): Promise<boolean> => {
     try {
       const updated = await createTopologyEdge(edge);
       setSnapshot(updated);
       pushToast(`Added edge ${edge.source} -> ${edge.target}`, "success");
+      return true;
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Failed to add edge", "error");
+      return false;
     }
   };
 
-  const handleDeleteEdge = async (edgeId: string) => {
+  const handleDeleteEdge = async (edgeId: string): Promise<boolean> => {
     try {
       const updated = await deleteTopologyEdge(edgeId);
       setSnapshot(updated);
       pushToast("Removed topology edge", "info");
+      return true;
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Failed to delete edge", "error");
+      return false;
     }
   };
 
@@ -340,13 +442,15 @@ export function App() {
       observer_api_key?: string;
       clear_observer_api_key?: boolean;
     }
-  ) => {
+  ): Promise<boolean> => {
     try {
       const next = await updateSettings(patch);
       setSettings(next);
       pushToast("Observer & threshold settings saved", "success");
+      return true;
     } catch (err: unknown) {
       pushToast(err instanceof Error ? err.message : "Failed to save settings", "error");
+      return false;
     }
   };
 
@@ -367,12 +471,42 @@ export function App() {
     return snapshot.topology.nodes.find((n) => n.id === selectedNodeId) ?? null;
   }, [snapshot, selectedNodeId]);
 
+  // Auto-close node inspector drawer if the selected node disappeared from topology
+  useEffect(() => {
+    if (drawerMode === "node" && !selectedNode) {
+      setDrawerMode("none");
+    }
+  }, [drawerMode, selectedNode]);
+
+  const anyModalOpen =
+    interruptOpen ||
+    credsOpen ||
+    preflightOpen ||
+    addNodeOpen ||
+    addEdgeOpen ||
+    Boolean(lightbox) ||
+    Boolean(codeViewer);
+
+  const effectiveDrawerMode: DrawerMode =
+    drawerMode === "node" && !selectedNode ? "none" : drawerMode;
+  const drawerOpen = effectiveDrawerMode !== "none";
+
+  // Allow Escape key to close right drawer when no native modal is open
+  useEffect(() => {
+    if (!drawerOpen || anyModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDrawerMode("none");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen, anyModalOpen]);
+
   const tmuxTarget =
     snapshot?.kali.tmux_target ||
     snapshot?.targets_config.paths["tmux_target"] ||
     null;
-
-  const drawerOpen = drawerMode !== "none";
 
   return (
     <div className="drawer drawer-end min-h-screen bg-base-100 text-base-content">
@@ -395,8 +529,12 @@ export function App() {
           onTabChange={setActiveTab}
           onAnalyzeNow={() => void handleAnalyzeNow()}
           analyzing={analyzing}
-          onOpenSettings={() => setDrawerMode("settings")}
+          onOpenSettings={() => {
+            setDrawerMode("settings");
+            if (!settings) void loadSettings();
+          }}
           onOpenPreflight={() => setPreflightOpen(true)}
+          onOpenReadiness={() => setDrawerMode("readiness")}
           wsConnected={wsConnected}
         />
 
@@ -453,9 +591,8 @@ export function App() {
                   snapshot={snapshot}
                   selectedNodeId={selectedNodeId}
                   onSelectNode={handleSelectNode}
-                  onPersistNodePosition={(id, x, y) =>
-                    void handlePersistNodePosition(id, x, y)
-                  }
+                  onClearSelection={handleClearNodeSelection}
+                  onPersistNodePosition={handlePersistNodePosition}
                   onAutoLayout={handleAutoLayout}
                   onOpenAddNodeModal={() => setAddNodeOpen(true)}
                   onOpenAddEdgeModal={() => setAddEdgeOpen(true)}
@@ -476,11 +613,12 @@ export function App() {
         />
         <aside className="relative z-20 bg-base-100 border-l border-base-300 text-base-content shadow-xl min-h-full w-full max-w-md p-4 overflow-y-auto">
           <RightDrawerContent
-            mode={drawerMode}
+            mode={effectiveDrawerMode}
             snapshot={snapshot}
             settings={settings}
             selectedNode={selectedNode}
             onClose={() => setDrawerMode("none")}
+            onRetryLoadSettings={() => void loadSettings()}
             onOpenLightbox={(relPath, caption) => setLightbox({ relPath, caption })}
             onOpenCodeViewer={(relPath) => void handleOpenCodeViewer(relPath)}
             onSaveNodeOverride={handleSaveNodeOverride}
@@ -524,12 +662,13 @@ export function App() {
 
       <CodeViewerModal
         codeState={codeViewer}
-        onClose={() => setCodeViewer(null)}
+        onClose={handleCloseCodeViewer}
         onCopyText={handleCopyText}
       />
 
       <AddNodeModal
         open={addNodeOpen}
+        existingNodes={snapshot?.topology.nodes ?? []}
         onClose={() => setAddNodeOpen(false)}
         onAddNode={handleSaveNodeOverride}
       />

@@ -127,11 +127,18 @@ actions - re-read target files last).
 - Runs on its own ~15-minute timer (cron `*/15 * * * *`, systemd timer, or
   the agent platform's scheduled-loop feature). It is NOT triggered by
   driver checkpoints and does not interrupt the driver.
-- Consumes the evidence package (`targets.txt`, ledgers, activity logs,
-  skeleton working-reports, screenshots, `code/`) and writes all prose:
+- Consumes the evidence package (`targets.txt`, `flags.txt`, ledgers, activity
+  logs, skeleton working-reports, screenshots, `code/`) and writes all prose:
   working-report summaries, `**Finding ...**` blocks, and the final
   `report.md`, per `report-skills.md` (format single source of truth) and
   `osai-report-skill.md` (writer workflow).
+- Runs on a SEPARATE Windows VM from the driver: the shared exam folder
+  (targets.txt `[PATHS]` `shared_root`, e.g. the VMware shared folder
+  `/mnt/hgfs/osai-exam` on Kali) must be mounted on the report-agent VM too
+  (second VMware shared folder of the same host folder, or a Windows network
+  share of it), and the report agent's workspace root must be that folder -
+  see `osai-report-skill.md` section 6. The driver writes ALL evidence under
+  `shared_root` so the writer sees it with no copy step.
 - Anti-fabrication: the report agent may state only what the evidence
   shows; it must list missing evidence explicitly and never invent
   commands, outputs, or results.
@@ -144,9 +151,9 @@ actions - re-read target files last).
 ### Evidence-package handoff contract
 
 Whenever the report agent (or any session) takes over, the package is:
-`targets.txt` + `targets.md` + `credentials.md` + `activity-log-*.md` +
-`working-report-*.md` (skeletons) + `screenshots/` + `code/` + this
-handoff block:
+`targets.txt` + `flags.txt` + `targets.md` + `credentials.md` +
+`activity-log-*.md` + `working-report-*.md` (skeletons) + `screenshots/` +
+`code/` + this handoff block:
 
 ```text
 OBJECTIVE:
@@ -190,6 +197,12 @@ Never rely on chat history as the only credential or state record.
   needed.
 - Operational skills: `12-evidence-capture.md` (driver protocol) and
   `13-report-writer.md` (report agent protocol).
+- Phase skills in `collection/` (reconnaissance, priv-esc, pivoting, c2-sliver,
+  payload-zero-loader) are the canonical operational quick-reference: phase
+  orchestration, tool defaults, and C2/packing command invocation.
+  `collection/tools-locations.md` (operator-filled) lists fixed tool paths -
+  the agent must NOT download or install tools during the exam. Precedence
+  across all documents: `collection/README.md`.
 
 ## Target Ledger
 
@@ -247,7 +260,7 @@ enumerate
 -> choose the next action
 ```
 
-Prioritize a reliable passing route before optional attack branches.
+Aim to capture every flag in the environment (100/100), not just the minimum passing threshold. Sequence chains by highest reliability and pivot value so early footholds unlock the rest of the network.
 Re-rank targets after every new credential, route, trust relationship, or
 privilege boundary. When stuck, move down one layer:
 
@@ -268,13 +281,16 @@ verification; credential disclosure; flag or objective retrieval; portal
 acceptance; cleanup.
 
 Every screenshot shows: command or URL; relevant output; target identity;
-privilege context where relevant. Stable filenames:
+privilege context where relevant. Stable filenames per `report-skills.md`
+section 2 (format single source of truth): `<NN>-<slug>.png` where NN matches
+the working-report step number; on multi-vector targets use the branch prefix
+(`A1-...`, `B1-...`):
 
 ```text
-chain1-01-entry-recon.png
-chain1-02-entry-rce.png
-chain1-03-entry-identity.png
-chain1-04-entry-objective.png
+01-entry-recon.png
+02-entry-rce.png
+03-entry-identity.png
+04-entry-objective.png
 ```
 
 Retain raw output separately. Never fabricate, normalize, or silently

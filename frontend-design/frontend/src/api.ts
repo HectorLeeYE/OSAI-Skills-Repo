@@ -9,8 +9,8 @@ import type {
 
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     ...init,
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
@@ -151,15 +151,25 @@ export function deleteTopologyEdge(edgeId: string): Promise<DashboardSnapshot> {
   );
 }
 
+function normalizeRelPath(relPath: string): string {
+  return relPath
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^(\.\/)+/, "")
+    .replace(/^\/+/, "");
+}
+
 export function screenshotUrl(relPath: string): string {
-  return `/api/evidence/screenshot/${relPath
+  const normalized = normalizeRelPath(relPath);
+  return `/api/evidence/screenshot/${normalized
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;
 }
 
 export async function fetchCodeFile(relPath: string): Promise<string> {
-  const url = `/api/evidence/code/${relPath
+  const normalized = normalizeRelPath(relPath);
+  const url = `/api/evidence/code/${normalized
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;

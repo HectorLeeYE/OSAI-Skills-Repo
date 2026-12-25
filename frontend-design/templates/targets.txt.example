@@ -15,6 +15,7 @@ tmux_target = osai-agent:0.0
 
 [ENGAGEMENT]
 name = OSAI Challenge Lab 03
+MODE = evidence-only
 exam_start = 2026-12-24T12:00:00Z
 duration_hours = 24
 timezone = UTC

@@ -59,7 +59,7 @@ All paths are relative to this AGENTS.md's folder (the shared exam root):
    [TIME]          YYYY-MM-DD HH:MM:SS <TZ>   (Kali time at discovery)
    [HOSTNAME]      <hostname>
    [IP]            <ip>
-   [FLAG NAME]     <objective name, e.g. ai_vector.txt / trad_vector.txt / DC flag>
+   [FLAG NAME]     <objective name, e.g. ai_vector.txt / trad_vector.txt / DC flag / proof.txt>
    [FLAG CONTENTS] <exact flag value>
    ```
    Cross-check every flag value appearing in working-reports against this
@@ -114,9 +114,12 @@ All paths are relative to this AGENTS.md's folder (the shared exam root):
 ## Format Rules (self-contained - follow exactly)
 
 - **7-bit ASCII only** (`0x20`-`0x7E` + newlines) in working-reports and
-  `report.md`. Replace: smart quotes -> `"`/`'`, em/en dashes -> `-`/`--`,
-  arrows -> `->`, ellipsis -> `...`. Strip ANSI colour codes from pasted
-  output. Wrap pasted output at ~95-100 chars where practical.
+  `report.md` (activity logs are driver-owned - you never write them).
+  Replace: smart quotes -> `"`/`'`, em/en dashes -> `-`/`--`, arrows -> `->`,
+  `<=`/`>=`/`!=`, ellipsis -> `...`; replace Unicode tree/table borders in
+  pasted terminal output with ASCII. Strip ANSI colour codes (ESC[...m
+  sequences) from pasted output. Wrap pasted output at ~95-100 chars where
+  practical.
 - **Image links**: flush-left (column 0), with at least one empty line
   immediately above and below. Caption/filename numbers match step order.
 - **Voice**: first-person plural `"we"`/`"our"`, matter-of-fact zero-fluff

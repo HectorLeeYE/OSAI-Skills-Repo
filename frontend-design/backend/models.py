@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 class EngagementMeta(BaseModel):
     name: str = "OSAI Engagement"
+    mode: Literal["evidence-only", "full", "off"] = "evidence-only"
     exam_start: str | None = None
     duration_hours: float = 24.0
     timezone: str | None = None
@@ -146,12 +147,40 @@ class WorkingReportStep(BaseModel):
     target: str
     title: str
     summary: str
+    has_prose: bool = False
     command: str = ""
     output: str = ""
     code_files: list[str] = Field(default_factory=list)
     screenshots: list[str] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list)
     findings: list[dict[str, str]] = Field(default_factory=list)
+
+
+class FlagRecord(BaseModel):
+    id: str
+    time: str = ""
+    hostname: str = ""
+    ip: str = ""
+    flag_name: str = ""
+    flag_contents: str
+    target: str = ""
+    in_working_report: bool = False
+    source: Literal["flags.txt", "working_report"] = "flags.txt"
+
+
+class ReportAgentStatus(BaseModel):
+    present: bool = False
+    last_pass_ts: str | None = None
+    age_seconds: float | None = None
+    status: Literal["active", "stale", "missing"] = "missing"
+    pass_count: int = 0
+    latest_summary: str = ""
+    reported_gaps: list[str] = Field(default_factory=list)
+    report_md_exists: bool = False
+    report_md_size_bytes: int = 0
+    report_md_updated_ts: str | None = None
+    skeleton_steps_count: int = 0
+    prose_steps_count: int = 0
 
 
 class LintIssue(BaseModel):
@@ -196,6 +225,7 @@ class TargetSummary(BaseModel):
     attempts_total: int = 0
     failed_attempts: int = 0
     report_gaps: int = 0
+    cleanup: str = ""
 
 
 class NudgeRecord(BaseModel):
@@ -324,6 +354,8 @@ class DashboardSnapshot(BaseModel):
     vector_coverage: list[VectorCoverage] = Field(default_factory=list)
     activity_feed: list[ActivityEntry] = Field(default_factory=list)
     confirmed_steps: list[WorkingReportStep] = Field(default_factory=list)
+    flags: list[FlagRecord] = Field(default_factory=list)
+    report_agent: ReportAgentStatus = Field(default_factory=ReportAgentStatus)
     report_readiness: list[ReportReadinessTarget] = Field(default_factory=list)
     overall_readiness_pct: int = 100
     total_report_gaps: int = 0
@@ -332,4 +364,5 @@ class DashboardSnapshot(BaseModel):
     nudges: list[NudgeRecord] = Field(default_factory=list)
     topology: TopologyGraph = Field(default_factory=TopologyGraph)
     observer: ObserverInsights = Field(default_factory=ObserverInsights)
+    handoff_block: str = ""
     kpi: dict[str, Any] = Field(default_factory=dict)

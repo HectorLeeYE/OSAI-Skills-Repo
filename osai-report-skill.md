@@ -45,9 +45,9 @@ and needs no other files.
 4. **Verify completeness** (see section 2) and record gaps.
 5. **Update the final `report.md` draft** by concatenating per-target
    working-reports (relative links already resolve for Eisvogel/Pandoc).
-6. **Log your pass**: append one line to `.dashboard/inbox/` is NOT yours -
-   instead note pass time + gaps in `report-agent-log.md` at the engagement
-   root so the operator can see writer activity.
+6. **Log your pass**: append pass time + gap list to `report-agent-log.md` at
+   the engagement root so the operator can see writer activity. Do NOT write
+   to `.dashboard/inbox/` - that is not yours.
 
 ## 2. Completeness Verification (Every Pass)
 
@@ -98,3 +98,37 @@ and needs no other files.
   and catch it next pass (files are append-mostly; tolerate partial reads).
 - You may also be invoked manually for a final full pass after the exam
   window closes (within the 24-hour reporting window).
+
+## 6. Shared Exam Folder Across Two VMs (Driver VM + This VM)
+
+The exam driver runs on one machine (Kali) and you run on a SEPARATE Windows
+VM. The evidence package only reaches you if both machines see the SAME
+folder - the shared exam root from `targets.txt` `[PATHS]` `shared_root`
+(for example the VMware shared folder `/mnt/hgfs/osai-exam` on Kali, shared
+from the host as `C:\ExamShare`).
+
+Operator setup (verify before the exam, not during it):
+
+1. The host folder holding the exam root is shared to BOTH VMs: the Kali VM
+   (VMware shared folder, mounted at `/mnt/hgfs/<share>`) AND this Windows VM
+   (a second VMware shared folder of the same host folder, or a Windows
+   network share of `C:\ExamShare` mapped to a drive letter).
+2. Your workspace root IS that folder - the directory containing
+   `targets.txt`. All paths in this skill are relative to it. If your agent
+   platform needs a workspace folder, open the shared folder itself.
+3. The driver writes ALL evidence under `shared_root` (activity logs,
+   working-report skeletons, `screenshots/`, `code/`, `flags.txt`, ledgers) -
+   no copy or sync step exists or is needed; if you cannot see a file the
+   driver just wrote, the share is broken, not the driver.
+
+Your pre-flight (first pass, and whenever anything looks stale):
+
+1. Confirm `targets.txt` and `flags.txt` exist at the workspace root.
+2. Freshness: during the exam window, `flags.txt` and the newest
+   `activity-log-*.md` should have been modified within roughly the last
+   hour. If nothing has changed for hours while the exam is running, STOP
+   writing prose and tell the operator the share looks stale or disconnected -
+   never generate report prose from a stale copy.
+3. If `targets.txt` `[PATHS]` `shared_root` does not match the folder you are
+   actually reading, flag the mismatch to the operator in
+   `report-agent-log.md` before writing anything.

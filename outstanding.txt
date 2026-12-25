@@ -3,7 +3,7 @@ OSAI SKILLS - OUTSTANDING WORK
 Last updated after the standalone pass + lab-feedback content wave.
 
 REPO LAYOUT (current):
-- DIRECT_SCRAPE/SKILLS/  - the 12 standalone skills (import these into Kali's AI)
+- DIRECT_SCRAPE/SKILLS/  - the 14 standalone skills, 00-13 (import these into Kali's AI)
 - DIRECT_SCRAPE/NOTES/   - companion lab walkthroughs, GITIGNORED (local only,
   will NOT travel with any import; skills no longer reference them)
 - outstanding.txt        - this file (repo root)
@@ -173,3 +173,108 @@ E. HOUSEKEEPING
       NOTES/ companions remain course-lab walkthroughs only.)
 [ ] 28. ~~Check the NOTES\08 companion for the same creationflags bug~~ DONE
       (5 occurrences fixed + constant-trap warning added, same as skill 08)
+
+ADDENDUM 2026-12-25 - FULL AUDIT WAVE (Archive coverage + cross-doc conflicts + two-VM report handoff):
+=====================================================================================================
+Five read-only subagent audits ran (4x Archive-vs-SKILLS content coverage by topic cluster,
+1x cross-document conflict audit). Result: the earlier "ARCHIVE MERGE ... Verified: zero
+dangling references" claim above was INCOMPLETE - residual gaps and conflicts existed. Fixed in this wave:
+
+ARCHIVE CONTENT RESTORED TO SKILLS (residual gaps from the earlier merge):
+- Skill 03: MySQL/MSSQL/SSH/LDAP client-validation enumeration; exact encoding request
+  phrasings (ROT13/reversed/translation/base64-hex); topic-mapping recon step + rationale;
+  2 loud-approach example payloads; session_enum.py date-source REGRESSION FIXED
+  (datetime.now() -> observed session_id date component; attacker/target clock skew would
+  scan wrong dates); retry-on-timeout operational note; "private session" recon cue;
+  exact probe curls (json.tool pipe, session_id extraction, oracle probe); code-review
+  naive-injection {"code"} curl + heredoc/upload -F sequence; exact /browse curl +
+  clean.html heredoc; File A template_guide.txt full payload; AccessDenied pursuit
+  guidance; data-poisoning blend-material capture instruction + INSERT payload blend
+  lines (legitimate URL + helpdesk contact).
+- Skill 02: cloud-vs-self-hosted orchestration classification (langchain/openai-agents/
+  crewai cloud-backed cell); feed-discovered-infra-back-into-network-recon pivot step.
+- recon-skills.md and model-fingerprinting-skills.md audited COMPLETE (no action).
+
+CONFLICTS FIXED (exam-agent impact):
+- Skill 12 activity-log template rewritten to the dashboard parser shape
+  (### [time] title [STATUS] + **Action**/**Command** bullets) - the old ##/COMMAND:/STATUS:
+  shape parsed as ZERO entries (dashboard blind to all driver activity).
+- Skill 12: stray )) in screenshot-link template removed; screenshot filename convention
+  aligned to report-skills.md (<NN>-<slug>.png, branch prefix A1-/B1- on multi-vector
+  targets) in skill 12 + AGENTS.md; dangling "time-calibration rule" pointer removed
+  (it pointed at skill 08's opposite rule - run date on compromised host); flags.txt added
+  to the section 8 handoff package; reference/ precedence rule added.
+- Skill 11: invalid Sliver syntax fixed (generate beacon -b http://... --save <file>
+  -> --http <IP>:<PORT> ... --save <dir> -N beacon); EXAM-DAY PRECEDENCE banner added
+  (reference/sliver-usage.md + reference/zero-loader-usage.md override the lab pipeline;
+  do not mix - staging port/protocol/build host differ); C2 table + chain-summary pointers.
+- AGENTS.md: flags.txt added to report-agent consumes list + handoff contract; two-VM
+  shared-folder requirement documented; reference/ precedence rule added.
+- Skill 00 section 7: <KALI_OSAI_IP>/<KALI_LOCAL_IP>/<KALI_IP> tokens added; tool default
+  ports (Sliver 8888, zero-loader 8443) allowed literal per rule 3.
+- reference/README.md rewritten: folder role + precedence rule (reference/ wins for C2 +
+  packing); operator TODO kept below an explicit NOT-agent-instructions marker.
+- osai-report-skill.md: garbled pass-log line fixed (was mis-readable as "append to
+  .dashboard/inbox/"); NEW section 6: shared exam folder across two VMs (mount same host
+  folder on both VMs, workspace root = folder with targets.txt, stale-share pre-flight:
+  stop and tell operator if flags.txt/activity logs go stale mid-exam).
+- Skill 13: two-VM pointer added. AGENTS-nudge-preflight.md: halt-only-on-evidence-path
+  rule restored (was halt-on-any-path) + collector-state writing removed (verify-only).
+- AGENTS-report-agent.md: ASCII rules synced with report-skills.md section 1; proof.txt
+  added to [FLAG NAME] examples. sample-workspace fixture: canonical finding block +
+  step-numbered captions.
+
+STILL OPEN FROM THIS AUDIT (user judgment calls):
+- outstanding.txt items 17-23 unchanged (token conventions, NOTES defects, dedup).
+- Skill 03 uses mixed <PORT> vs role-port tokens (pre-existing item 21) - new commands
+  follow the existing <TARGET_IP_AGENTS>:<PORT> pattern; unify if you pick a side.
+- Archive files remain as legacy drafts; SKILLS/ is now the complete exam-facing set.
+
+ADDENDUM 2026-12-25 (later same day) - COLLECTION PHASE-SKILLS WAVE:
+===================================================================
+Created collection/ as the canonical operational quick-reference layer (fulfils
+the old collection/README TODO "create skills titled by each phase"):
+- reconnaissance.md (phase 1: discovery, port/web/AI-endpoint recon defaults,
+  surface classification table, stealth rules, exit criteria)
+- priv-esc.md (phase 3: AI-layer + Linux/Windows + AD tracks, stealth rules,
+  mandatory flag checkpoint after every privilege change)
+- pivoting.md (phase 4: chisel/ssh/socat/ligolo/Sliver tunnels, proxychains
+  discipline incl. connect-scan-only rule, ledger-credential lateral movement)
+- c2-sliver.md + payload-zero-loader.md (converted from reference/sliver-usage.md
+  and reference/zero-loader-usage.md; reference files now carry SUPERSEDED
+  banners and reference/README.md marks the folder legacy)
+- tools-locations.md (OPERATOR-FILLED fixed tool paths + binding AGENT RULE:
+  no downloads/installs during the exam; missing tool -> pause and ask)
+- collection/README.md rewritten: file index + 5-level precedence hierarchy
+  (AGENTS.md > collection/ > DIRECT_SCRAPE/SKILLS/ > reference/ > Archive/) +
+  suggested loading order.
+- Precedence pointers updated in AGENTS.md (Skill Loading Discipline) and
+  skill 12 section 7 to name collection/ as canonical.
+- Verified: zero lab IPs in collection/ (canonical tokens only, skill 00
+  section 7), all code fences balanced, command tokens normalized to ALL-CAPS.
+- REMAINS FOR OPERATOR: fill in collection/tools-locations.md paths before the
+  exam and run its pre-exam verification checklist.
+
+ADDENDUM 2026-12-25 (later) - COLLECTION REVIEW WAVE (two read-only review agents):
+===============================================================================
+Verdict: FIX-THEN-READY -> all findings fixed. Highlights:
+- HIGH fixed: skill 11's C2/packing pointers repointed reference/ -> collection/
+  (c2-sliver.md, payload-zero-loader.md); exam-day note added over the lab
+  Defender-disable block (never disable AV without documented restore on exam day).
+- MED fixed: curl|bash install line removed from c2-sliver.md (no downloads on
+  exam day - tools-locations AGENT RULE); tokenized ligolo-ng quick-start added to
+  pivoting.md; ffuf -mc expanded (201/307/405/422) + GET/POST passes added to
+  reconnaissance.md.
+- LOW fixed: newline-split paste-unsafe commands in pivoting.md joined; Linux/Windows
+  fences split; -sV-through-SOCKS wording unified; flag checkpoint added to
+  recon exit criteria + full 6-step checkpoint in priv-esc.md; Phase 2 row + exam
+  rules line in collection/README.md; prompt/response placement line in skill 12
+  section 3; MODE key case in targets.txt.example; wordlist token mapping +
+  placeholder-counts-as-missing + netexec/crackmapexec note in tools-locations.md;
+  BloodHound collect/import line in priv-esc.md; non-Sliver shell catch note in
+  c2-sliver.md; cmd fence tagged in payload-zero-loader.md.
+- SECURITY: plaintext credential found in reference/sliver-usage.md (user's own
+  lab notes) redacted to <PASSWORD>; file is untracked - never `git add` it with
+  real credentials (AGENTS.md confidentiality boundary).
+- Verified clean: all commands in collection/ match repo docs + tool syntax; ports
+  8888/8443 consistent; no lab IPs; fences balanced; tokens canonical.

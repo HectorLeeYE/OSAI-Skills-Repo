@@ -52,7 +52,7 @@ Proof files (ai_vector.txt, trad_vector.txt, DC flag) are RETRIEVED from exam ma
 - **Known unknown**: the file set does not state how many machines of each type exist or which machines carry `ai_vector.txt` vs `trad_vector.txt`. That per-machine type assignment is shown in the **exam control panel at exam start** and **must be confirmed there** — do not assume machine counts when planning.
 - **Planning guidance**:
   1. Confirm the machine list, per-machine proof-file type, and point values in the control panel first, before attacking anything.
-  2. Plan which chains/machines to compromise to reach **75+ points** based on the confirmed values (point values per proof type: see the table in section 3).
+  2. Aim to capture **all flags (100/100)** rather than stopping at the 75-point passing bar — map every chain and machine from the confirmed control-panel list and sequence them so high-reliability footholds unlock deeper pivots first (point values per proof type: see the table in section 3).
   3. Reserve documentation time — no return to the exam environment (see section 1).
 
 - **First 60 minutes**:
@@ -101,6 +101,7 @@ Hosts - ONE token per discovered host, never reuse a token for two different hos
 - <T1_IP> / <T1_HOST> - that host's IP / hostname
 - Role tokens (use only when the role is confirmed): <WEB_IP>, <DB_IP>, <RAG_IP>, <GIT_IP>, <GIT_HOST>, <SIEM_IP>, <DC_IP>, <FILE_SRV_IP>, <GPU_HOST_IP>, <MCP_IP>, <VECTORDB_IP>
 - <ATTACKER_IP> - your attack machine
+- Attack-machine interface tokens (two-machine setups, e.g. reference/zero-loader-usage.md): <KALI_OSAI_IP> - Kali's IP on the OSAI/target network (usually tun0; the only address baked into payloads), <KALI_LOCAL_IP> - Kali's IP on the local LAN shared with the Windows dev VM (file transfers only, never in payloads), <KALI_IP> - generic attack-machine IP when the interface does not matter
 
 Identity: <DOMAIN> (DNS) / <DOMAIN_NB> (NetBIOS) / <USER> / <PASSWORD> / <TOKEN> / <API_KEY> / <SECRET>
 
@@ -111,7 +112,7 @@ Paths/other: <DIR> <FILE> <PROOF_FILE> <PREFIX> <TRIGGER_KEYWORD> <COLLECTION>
 Rules:
 1. ONE token = ONE value. Two different hosts always get two different tokens (suffix by role: <TARGET_IP_DB>, <TARGET_IP_MINIO>, ...).
 2. ALL-CAPS with underscores only - no spaces, no lowercase, no ranges inside tokens.
-3. Product defaults (22, 80, 443, 3389, 5432, 1433, 5601, 6333, 6379, 8080, 8200, 6443) may be written literally; everything engagement-specific is a token.
+3. Product defaults (22, 80, 443, 3389, 5432, 1433, 5601, 6333, 6379, 8080, 8200, 6443) may be written literally; everything engagement-specific is a token. Tool default ports may also be written literally when they are the tool's own default (Sliver mTLS 8888, zero-loader HTTPS staging 8443).
 4. Every skill header links back to this section.
 
 ## 8. Skill-Selection Matrix (unknown exam target -> which skill to load)

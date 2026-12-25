@@ -134,8 +134,14 @@ def load_nudge_history(inbox_dir: Path, telemetry_dir: Path) -> list[NudgeRecord
             if not nid:
                 continue
             ack = acks_by_id.get(nid)
-            status = "queued"
-            detail = ""
+            has_tmux = bool(str(raw.get("tmux_target") or "").strip())
+            nudge_type = raw.get("type", "text_nudge")
+            status = "queued" if (has_tmux or nudge_type == "interrupt") else "inbox_only"
+            detail = (
+                ""
+                if status == "queued"
+                else "Written to operator-nudge.md (File Inbox)"
+            )
             ack_ts = None
             if ack:
                 status = str(ack.get("status") or "delivered")

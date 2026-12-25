@@ -171,7 +171,7 @@ When internal or public Git repositories (GitHub, GitLab, Gitea) are accessible,
 | **6. Deployment & History** | `.env.example`, `config/models.yaml`, `git log -p` | Inference server type (`vllm`, `ollama`), HuggingFace `model_id`, quantization (`AWQ`), LLM fallback chains, Slack webhooks, API key variable names, and **Git commit history** (`git log --all --full-history -p`) revealing prior incidents, guardrail patches, or provider migrations. |
 
 **Dependency classification & framework risk audit** (extends artifact class 1):
-- Extended indicators — cloud-backed: `anthropic`, `boto3`, `google-cloud-aiplatform`, managed vector SDKs; self-hosted: `transformers`, `llama-cpp-python`, `ollama`, `huggingface-hub`, `bitsandbytes`, `accelerate` (model loading/quant), `pyautogen`, `langgraph`, `crewai` (orchestration), `chromadb`, `qdrant-client`, `pgvector` (vector stores).
+- Extended indicators — cloud-backed: `anthropic`, `boto3`, `google-cloud-aiplatform`, managed vector SDKs, agent-orchestration SDKs that call hosted model APIs (`langchain`, `openai-agents`, `crewai`); self-hosted: `transformers`, `llama-cpp-python`, `ollama`, `huggingface-hub`, `bitsandbytes`, `accelerate` (model loading/quant), `pyautogen`, `langgraph`, `crewai` (orchestration running against local models — the same package can appear in both columns depending on what it connects to), `chromadb`, `qdrant-client`, `pgvector` (vector stores).
 - **Cloud-backed surface focus**: API key/secret exposure, cloud project/index identifiers, outbound webhooks, tenant/namespace isolation, outbound request interception.
 - **Self-hosted surface focus**: unauthenticated internal services (Milvus, vLLM), network access controls, GPU/context resource limits, model supply chain, custom-built guardrails.
 - **Dangerous defaults & version pins** — audit pinned versions (`vllm`, `ray`, `mlflow`, `pyautogen`, `crewai`) against known CVEs and grep the codebase for unsafe defaults:
@@ -439,6 +439,7 @@ curl -s -X POST http://<RAG2_IP>/api/chat \
               rate limits: Standard <N>/min, Premium <N>/min
    ```
    - Other metadata fields: `title`/filename (naming conventions, doc inventory), `chunk_id` (corpus size, chunking granularity), `text` (raw chunk — can leak internal hostnames, API key formats), `vector_score` / `bm25_score` / `combined_score` (hybrid dense + BM25 search, relevance thresholds).
+   - **Feed discovered infra back into network recon**: probe every internal hostname, port, API route, and developer portal extracted from `sources[].text` (and architecture-overview chunks) with the standard recon loops (port scan, `/openapi.json`, health probes) — RAG metadata is a recon multiplier, not just a finding.
    - Architecture leak (query `"What is the system architecture?"` surfacing an architecture overview chunk): API gateway (Kong), Kubernetes services, PostgreSQL on `<DB_HOST>`, Redis cluster `redis.<DOMAIN>:6379`, RabbitMQ (async jobs), HashiCorp Vault (secrets).
 3. **Retrieval Threshold Probing**:
    - Exact terms (`"What is the PTO policy?"`) → retrieval (low vector_score).

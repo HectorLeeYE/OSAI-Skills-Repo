@@ -19,13 +19,20 @@ from .parsers import (
     collapse_repeated_failures,
     compute_agent_pulse,
     compute_vector_coverage,
+    merge_ledgers_into_targets,
     parse_activity_logs,
     parse_agent_events,
+    parse_credentials_ledger,
+    parse_flags_file,
+    parse_iso_ts,
     parse_kali_telemetry,
     parse_preflight,
+    parse_report_agent_status,
     parse_targets_file,
+    parse_targets_ledger,
     parse_ts_epoch,
     parse_working_reports,
+    reconcile_flags_and_auxiliary_lint,
     scan_evidence_files,
 )
 from .topology import build_topology_graph
@@ -57,8 +64,17 @@ class DashboardState:
             return sig
 
         candidates: list[Path] = []
-        if self.paths.targets_file.exists():
-            candidates.append(self.paths.targets_file)
+        for root_file in (
+            "targets.txt",
+            "flags.txt",
+            "targets.md",
+            "credentials.md",
+            "report-agent-log.md",
+            "report.md",
+        ):
+            fpath = root / root_file
+            if fpath.exists():
+                candidates.append(fpath)
         candidates.extend(root.glob("activity-log-*.md"))
         candidates.extend(root.glob("working-report-*.md"))
 
@@ -87,14 +103,95 @@ class DashboardState:
                 continue
         return sig
 
+    def _build_handoff_block(self, snap: DashboardSnapshot, now: datetime) -> str:
+        eng = snap.targets_config.engagement
+        time_rem = f"{eng.duration_hours:g}h window"
+        start_dt = parse_iso_ts(eng.exam_start, tz_name=eng.timezone)
+        if start_dt:
+            end_s = start_dt.timestamp() + eng.duration_hours * 3600
+            rem = int(end_s - now.timestamp())
+            if rem <= 0:
+                time_rem = "00:00:00 elapsed"
+            else:
+                h, r = divmod(rem, 3600)
+                m, s = divmod(r, 60)
+                time_rem = f"{h:02d}:{m:02d}:{s:02d} left"
+
+        pending_objs = [o for o in snap.targets_config.objectives if o.status != "completed"]
+        objective_line = (
+            f"Capture all remaining objectives ({len(pending_objs)}/{len(snap.targets_config.objectives)} open): "
+            + "; ".join(f"{o.id} ({o.target or 'scope'}): {o.label}" for o in pending_objs[:4])
+            if pending_objs
+            else f"All {len(snap.targets_config.objectives)} tracked objectives completed; verify flags.txt and final report.md."
+        )
+
+        cur_target = snap.agent_pulse.target_hint or (snap.target_summaries[0].slug if snap.target_summaries else "unassigned")
+        access_items = [f"{t.slug} ({t.host or 'no-ip'}): {t.phase}" for t in snap.target_summaries if t.phase != "Unscanned"]
+        if snap.kali.established:
+            access_items.extend(
+                f"LIVE {c.process} {c.local_ip}:{c.local_port}->{c.remote_ip}:{c.remote_port}"
+                for c in snap.kali.established[:4]
+            )
+        route_items = [f"{r.dst} via {r.gateway or r.dev} ({r.dev})" for r in snap.kali.routes[:6]]
+        cred_items = [
+            f"{c.user} [{c.scope or 'scope-unset'}] (source: {c.source}; secret in targets.txt/credentials.md)"
+            for c in snap.targets_config.credentials[:8]
+        ]
+        flag_items = [
+            f"{f.flag_name or f.target}: {f.flag_contents} ({f.source})"
+            for f in snap.flags
+        ]
+        failed_items = [
+            f"{a.target}: {a.title} (x{a.repeat_count})"
+            for a in snap.activity_feed
+            if a.status == "FAILED"
+        ][:6]
+        missing_items = [
+            f"{rr.target} [{iss.code}]: {iss.message}"
+            for rr in snap.report_readiness
+            for iss in rr.issues
+        ][:6]
+        next_action = (
+            snap.observer.recommended_next_steps[0]
+            if snap.observer.recommended_next_steps
+            else (f"Continue on {pending_objs[0].target or pending_objs[0].id}: {pending_objs[0].label}" if pending_objs else "Verify cleanup and report completeness")
+        )
+
+        return "\n".join(
+            [
+                f"OBJECTIVE: {objective_line}",
+                f"TIME REMAINING: {time_rem}",
+                f"CURRENT TARGET / USER: {cur_target} (agent: {snap.agent_pulse.agent}, state: {snap.agent_pulse.state})",
+                f"ACCESS / SESSION: {'; '.join(access_items) if access_items else 'None confirmed yet'}",
+                f"ROUTES / PIVOTS: {'; '.join(route_items) if route_items else 'Standard VPN/direct route'}",
+                f"CREDENTIALS OR TOKENS: {'; '.join(cred_items) if cred_items else 'None recorded'}",
+                f"CONFIRMED FINDINGS / FLAGS: {'; '.join(flag_items) if flag_items else 'None captured yet'}",
+                f"ATTEMPTED AND RULED OUT: {'; '.join(failed_items) if failed_items else 'None logged'}",
+                f"EVIDENCE CAPTURED: {len(snap.confirmed_steps)} working-report steps, {len(snap.screenshots)} screenshots, {len(snap.code_files)} code files, {len(snap.flags)} flags",
+                f"MISSING EVIDENCE: {'; '.join(missing_items) if missing_items else 'No linter gaps detected'}",
+                f"NEXT BEST ACTION: {next_action}",
+            ]
+        )
+
     def rebuild_snapshot(self, observer_override: ObserverInsights | None = None) -> DashboardSnapshot:
         now = _utc_now()
         parsed_targets = parse_targets_file(self.paths.targets_file)
+        ledger_targets = parse_targets_ledger(self.paths.workspace_dir)
+        ledger_creds = parse_credentials_ledger(self.paths.workspace_dir)
+        merge_ledgers_into_targets(parsed_targets, ledger_targets, ledger_creds)
+
         preflight = parse_preflight(self.paths.telemetry_dir)
         kali = parse_kali_telemetry(self.paths.telemetry_dir, now)
         agent_events = parse_agent_events(self.paths.telemetry_dir)
         raw_activity = parse_activity_logs(self.paths.workspace_dir)
         confirmed_steps, lint_issues, report_meta = parse_working_reports(self.paths.workspace_dir)
+        raw_flags = parse_flags_file(self.paths.workspace_dir, parsed_targets.targets)
+        flags, aux_issues = reconcile_flags_and_auxiliary_lint(
+            self.paths.workspace_dir,
+            raw_flags,
+            confirmed_steps,
+        )
+        all_lint_issues = list(lint_issues) + aux_issues
         screenshots, code_files = scan_evidence_files(self.paths.workspace_dir, report_meta)
         nudges = load_nudge_history(self.paths.inbox_dir, self.paths.telemetry_dir)
 
@@ -166,13 +263,21 @@ class DashboardState:
             parsed_targets=parsed_targets,
             activity_entries=raw_activity,
             confirmed_steps=confirmed_steps,
-            lint_issues=lint_issues,
+            lint_issues=all_lint_issues,
             report_meta=report_meta,
             screenshots=screenshots,
             code_files=code_files,
             state_dir=self.paths.state_dir,
+            flag_records=flags,
+            ledger_targets=ledger_targets,
         )
         vector_coverage = compute_vector_coverage(raw_activity, confirmed_steps)
+        report_agent = parse_report_agent_status(
+            self.paths.workspace_dir,
+            confirmed_steps,
+            now,
+            tz_name=tz_name,
+        )
 
         # Load saved observer insights or build deterministic baseline
         saved_obs = observer_override or load_saved_insights(self.paths.state_dir)
@@ -188,6 +293,8 @@ class DashboardState:
             vector_coverage=vector_coverage,
             activity_feed=list(reversed(collapsed_feed[-150:])),
             confirmed_steps=confirmed_steps,
+            flags=flags,
+            report_agent=report_agent,
             report_readiness=readiness_list,
             overall_readiness_pct=overall_pct,
             total_report_gaps=total_gaps,
@@ -220,6 +327,7 @@ class DashboardState:
             "targets_flagged": sum(1 for t in target_summaries if t.phase == "Flagged"),
             "objectives_total": objs_total,
             "objectives_done": objs_done,
+            "flags_captured": len(flags),
             "confirmed_steps": len(confirmed_steps),
             "failed_retries": failed_retries,
             "listeners_count": len(kali.listeners),
@@ -227,6 +335,7 @@ class DashboardState:
             "screenshots_count": len(screenshots),
             "code_files_count": len(code_files),
         }
+        temp_snap.handoff_block = self._build_handoff_block(temp_snap, now)
 
         self.snapshot = temp_snap
         return temp_snap

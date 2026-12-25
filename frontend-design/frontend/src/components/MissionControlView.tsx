@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -63,12 +63,25 @@ export function MissionControlView({
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
+  const effectiveTarget = useMemo(() => {
+    if (selectedTarget === "all") return "all";
+    return snapshot.target_summaries.some((t) => t.slug === selectedTarget)
+      ? selectedTarget
+      : "all";
+  }, [selectedTarget, snapshot.target_summaries]);
+
+  useEffect(() => {
+    if (selectedTarget !== effectiveTarget) {
+      setSelectedTarget(effectiveTarget);
+    }
+  }, [selectedTarget, effectiveTarget]);
+
   const filteredActivity = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return snapshot.activity_feed.filter((entry) => {
       if (
-        selectedTarget !== "all" &&
-        entry.target !== selectedTarget &&
+        effectiveTarget !== "all" &&
+        entry.target !== effectiveTarget &&
         entry.source !== "nudge"
       ) {
         return false;
@@ -85,15 +98,16 @@ export function MissionControlView({
       }
       return true;
     });
-  }, [snapshot.activity_feed, selectedTarget, selectedVector, statusFilter, searchQuery]);
+  }, [snapshot.activity_feed, effectiveTarget, selectedVector, statusFilter, searchQuery]);
 
   const filteredSteps = useMemo(() => {
     return snapshot.confirmed_steps.filter((st) =>
-      selectedTarget === "all" ? true : st.target === selectedTarget
+      effectiveTarget === "all" ? true : st.target === effectiveTarget
     );
-  }, [snapshot.confirmed_steps, selectedTarget]);
+  }, [snapshot.confirmed_steps, effectiveTarget]);
 
   const credsAndObjsCount =
+    snapshot.flags.length +
     snapshot.targets_config.credentials.length +
     snapshot.targets_config.objectives.length;
 
@@ -132,7 +146,9 @@ export function MissionControlView({
           <div className="stat-value text-2xl font-mono tabular-nums">
             {snapshot.kpi.objectives_done}/{snapshot.kpi.objectives_total}
           </div>
-          <div className="stat-desc font-mono text-xs">completed from targets.txt</div>
+          <div className="stat-desc font-mono text-xs">
+            {snapshot.flags.length} flag{snapshot.flags.length === 1 ? "" : "s"} captured (flags.txt)
+          </div>
         </div>
 
         <div className="stat py-3 px-4">
@@ -170,7 +186,7 @@ export function MissionControlView({
               type="button"
               onClick={() => setSelectedTarget("all")}
               className={
-                selectedTarget === "all"
+                effectiveTarget === "all"
                   ? "btn btn-xs sm:btn-sm btn-neutral"
                   : "btn btn-xs sm:btn-sm btn-ghost"
               }
@@ -183,7 +199,7 @@ export function MissionControlView({
                 type="button"
                 onClick={() => setSelectedTarget(t.slug)}
                 className={
-                  selectedTarget === t.slug
+                  effectiveTarget === t.slug
                     ? "btn btn-xs sm:btn-sm btn-neutral font-mono"
                     : "btn btn-xs sm:btn-sm btn-ghost font-mono"
                 }
@@ -194,13 +210,25 @@ export function MissionControlView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {snapshot.handoff_block && (
+              <button
+                type="button"
+                onClick={() => onCopyText(snapshot.handoff_block, "Handoff block")}
+                className="btn btn-sm btn-ghost gap-1.5 font-mono"
+                title="Copy structured compaction/handoff state block"
+              >
+                <Copy className="size-3.5" aria-hidden="true" />
+                <span>Copy Handoff</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenCredentialsModal}
               className="btn btn-sm btn-outline gap-1.5"
             >
               <KeyRound className="size-3.5" aria-hidden="true" />
-              <span>Credentials &amp; Questions</span>
+              <span>Flags, Creds &amp; Objectives</span>
               <span className="badge badge-sm font-mono tabular-nums">
                 {credsAndObjsCount}
               </span>
@@ -245,13 +273,14 @@ export function MissionControlView({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {snapshot.target_summaries.map((t) => {
-              const objPct =
+              const rawPct =
                 t.objectives_total > 0
                   ? Math.round((t.objectives_done / t.objectives_total) * 100)
                   : t.flags.length > 0
                     ? 100
                     : 0;
-              const isSelected = selectedTarget === t.slug;
+              const objPct = Math.min(100, Math.max(0, rawPct));
+              const isSelected = effectiveTarget === t.slug;
               const phaseBadgeClass = PHASE_BADGE[t.phase] || "badge badge-sm badge-ghost";
               return (
                 <article
@@ -314,6 +343,12 @@ export function MissionControlView({
                         aria-label={`${t.slug} objective completion ${objPct}%`}
                       />
                     </div>
+
+                    {t.cleanup && (
+                      <div className="text-xs font-mono text-base-content/65 truncate">
+                        Cleanup: {t.cleanup}
+                      </div>
+                    )}
 
                     {t.flags.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">
@@ -565,10 +600,10 @@ export function MissionControlView({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-3 max-h-[42rem] overflow-y-auto pr-0.5">
-              {filteredSteps.map((step) => (
+            <div className="flex flex-col gap-3 max-h-[42rem] overflow-y-auto pr-0.5 min-w-0">
+              {filteredSteps.map((step, idx) => (
                 <ConfirmedStepCard
-                  key={`${step.target}-step-${step.number}`}
+                  key={`${step.target}-step-${step.number}-${idx}`}
                   step={step}
                   onOpenLightbox={onOpenLightbox}
                   onOpenCodeViewer={onOpenCodeViewer}
@@ -590,6 +625,57 @@ interface ConfirmedStepCardProps {
   onCopyText: (text: string, label: string) => void;
 }
 
+function StepScreenshotThumb({
+  shot,
+  stepNumber,
+  stepTitle,
+  target,
+  onOpenLightbox,
+}: {
+  shot: string;
+  stepNumber: number;
+  stepTitle: string;
+  target: string;
+  onOpenLightbox: (relPath: string, caption: string) => void;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [shot]);
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        onOpenLightbox(shot, `${target} · Step ${stepNumber}: ${stepTitle}`)
+      }
+      className="group flex items-center gap-2 bg-base-200 hover:bg-base-300 border border-base-300 rounded-field p-1 pr-2.5 cursor-pointer max-w-full"
+      aria-label={`Open screenshot ${shot}`}
+    >
+      {imgFailed ? (
+        <span className="w-14 h-9 rounded-sm bg-base-300 shrink-0 flex items-center justify-center text-warning">
+          <AlertTriangle className="size-4" aria-hidden="true" />
+        </span>
+      ) : (
+        <img
+          src={screenshotUrl(shot)}
+          alt={`Step ${stepNumber} screenshot: ${shot}`}
+          width={56}
+          height={36}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="w-14 h-9 object-cover rounded-sm bg-base-300 shrink-0"
+        />
+      )}
+      <span className="text-xs font-mono flex items-center gap-1 truncate max-w-44">
+        <Image className="size-3 text-base-content/60 shrink-0" aria-hidden="true" />
+        <span className="truncate">{shot.split("/").pop()}</span>
+      </span>
+    </button>
+  );
+}
+
 function ConfirmedStepCard({
   step,
   onOpenLightbox,
@@ -597,36 +683,52 @@ function ConfirmedStepCard({
   onCopyText,
 }: ConfirmedStepCardProps) {
   return (
-    <article className="bg-base-100 border border-base-300 rounded-box p-3.5 flex flex-col gap-2.5">
-      <div className="flex items-start justify-between gap-2">
+    <article className="bg-base-100 border border-base-300 rounded-box p-3.5 flex flex-col gap-2.5 min-w-0">
+      <div className="flex items-start justify-between gap-2 min-w-0">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
           <span className="badge badge-sm badge-neutral font-mono tabular-nums">
             {step.number})
           </span>
-          <h3 className="text-sm font-semibold text-base-content leading-snug">
+          <h3 className="text-sm font-semibold text-base-content leading-snug break-words">
             {step.title}
           </h3>
         </div>
-        <span className="badge badge-sm badge-outline font-mono shrink-0">
-          {step.target}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={
+              step.has_prose ?? Boolean(step.summary.trim())
+                ? "badge badge-xs badge-success badge-soft font-mono"
+                : "badge badge-xs badge-ghost font-mono"
+            }
+            title={
+              step.has_prose ?? Boolean(step.summary.trim())
+                ? "Prose filled by report writer"
+                : "Raw driver skeleton awaiting writer pass"
+            }
+          >
+            {step.has_prose ?? Boolean(step.summary.trim()) ? "prose" : "skeleton"}
+          </span>
+          <span className="badge badge-sm badge-outline font-mono">
+            {step.target}
+          </span>
+        </div>
       </div>
 
       {step.summary && (
-        <p className="text-xs sm:text-sm text-base-content/80 whitespace-pre-line leading-relaxed">
+        <p className="text-xs sm:text-sm text-base-content/80 whitespace-pre-line break-words leading-relaxed">
           {step.summary}
         </p>
       )}
 
       {step.findings.length > 0 && (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 min-w-0">
           {step.findings.map((f, idx) => (
             <div
               key={idx}
               className="alert alert-info alert-soft py-1.5 px-2.5 text-xs"
             >
               <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>{f.text}</span>
+              <span className="break-words">{f.text}</span>
             </div>
           ))}
         </div>
@@ -650,7 +752,7 @@ function ConfirmedStepCard({
       )}
 
       {(step.command || step.output) && (
-        <div className="collapse collapse-arrow bg-base-200 border border-base-300 rounded-field">
+        <div className="collapse collapse-arrow bg-base-200 border border-base-300 rounded-field min-w-0">
           <input
             type="checkbox"
             defaultChecked
@@ -660,9 +762,9 @@ function ConfirmedStepCard({
             <Terminal className="size-3.5 text-base-content/80" aria-hidden="true" />
             <span>Exact Command &amp; Output</span>
           </div>
-          <div className="collapse-content px-3 pb-3 flex flex-col gap-2">
+          <div className="collapse-content px-3 pb-3 flex flex-col gap-2 min-w-0">
             {step.command && (
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 min-w-0">
                 <div className="flex items-center justify-between text-xs font-mono text-base-content/60">
                   <span>Command</span>
                   <button
@@ -674,17 +776,25 @@ function ConfirmedStepCard({
                     <span>Copy</span>
                   </button>
                 </div>
-                <pre className="bg-base-300 p-2.5 rounded-field text-xs font-mono [font-variant-ligatures:none] overflow-x-auto">
+                <pre className="bg-base-300 p-2.5 rounded-field text-xs font-mono [font-variant-ligatures:none] overflow-x-auto max-w-full">
                   <code>{step.command}</code>
                 </pre>
               </div>
             )}
             {step.output && (
-              <div className="flex flex-col gap-1">
-                <span className="text-xs font-mono text-base-content/60">
-                  Output
-                </span>
-                <pre className="bg-base-300/70 p-2.5 rounded-field text-xs font-mono [font-variant-ligatures:none] overflow-x-auto max-h-48">
+              <div className="flex flex-col gap-1 min-w-0">
+                <div className="flex items-center justify-between text-xs font-mono text-base-content/60">
+                  <span>Output</span>
+                  <button
+                    type="button"
+                    onClick={() => onCopyText(step.output, `Step ${step.number} output`)}
+                    className="btn btn-xs btn-ghost gap-1"
+                  >
+                    <Copy className="size-3" aria-hidden="true" />
+                    <span>Copy</span>
+                  </button>
+                </div>
+                <pre className="bg-base-300/70 p-2.5 rounded-field text-xs font-mono [font-variant-ligatures:none] overflow-x-auto max-w-full max-h-48">
                   <code>{step.output}</code>
                 </pre>
               </div>
@@ -694,42 +804,28 @@ function ConfirmedStepCard({
       )}
 
       {(step.code_files.length > 0 || step.screenshots.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
           {step.code_files.map((cf) => (
             <button
               key={cf}
               type="button"
               onClick={() => onOpenCodeViewer(cf)}
-              className="btn btn-xs btn-outline gap-1.5 font-mono"
+              className="btn btn-xs btn-outline gap-1.5 font-mono max-w-full"
             >
-              <Code2 className="size-3.5" aria-hidden="true" />
-              <span>{cf}</span>
+              <Code2 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{cf}</span>
             </button>
           ))}
 
-          {step.screenshots.map((shot) => (
-            <button
-              key={shot}
-              type="button"
-              onClick={() =>
-                onOpenLightbox(shot, `${step.target} · Step ${step.number}: ${step.title}`)
-              }
-              className="group flex items-center gap-2 bg-base-200 hover:bg-base-300 border border-base-300 rounded-field p-1 pr-2.5 cursor-pointer"
-              aria-label={`Open screenshot ${shot}`}
-            >
-              <img
-                src={screenshotUrl(shot)}
-                alt={`Step ${step.number} screenshot: ${shot}`}
-                width={56}
-                height={36}
-                loading="lazy"
-                className="w-14 h-9 object-cover rounded-sm bg-base-300 shrink-0"
-              />
-              <span className="text-xs font-mono flex items-center gap-1 truncate max-w-44">
-                <Image className="size-3 text-base-content/60 shrink-0" aria-hidden="true" />
-                <span className="truncate">{shot.split("/").pop()}</span>
-              </span>
-            </button>
+          {step.screenshots.map((shot, idx) => (
+            <StepScreenshotThumb
+              key={`${shot}-${idx}`}
+              shot={shot}
+              stepNumber={step.number}
+              stepTitle={step.title}
+              target={step.target}
+              onOpenLightbox={onOpenLightbox}
+            />
           ))}
         </div>
       )}

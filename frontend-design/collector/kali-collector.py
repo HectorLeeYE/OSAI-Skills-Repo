@@ -117,14 +117,15 @@ def run_preflight(
     screenshots_dir = Path(paths_cfg.get("screenshots_dir", str(shared_root / "screenshots")))
     working_dir = Path(paths_cfg.get("working_dir", str(shared_root)))
 
+    # Halt only when evidence paths are broken; dashboard telemetry/inbox/state are non-critical (warn-and-continue)
     writable_targets = [
         ("shared_root", shared_root, True),
         ("working_dir", working_dir, True),
         ("code_dir", code_dir, True),
         ("screenshots_dir", screenshots_dir, True),
-        ("telemetry_dir", telemetry_dir, True),
-        ("inbox_dir", inbox_dir, True),
-        ("state_dir", state_dir, True),
+        ("telemetry_dir", telemetry_dir, False),
+        ("inbox_dir", inbox_dir, False),
+        ("state_dir", state_dir, False),
     ]
 
     checks: list[dict[str, Any]] = []
@@ -245,10 +246,10 @@ def classify_process(process_name: str, port: int, cmdline: str = "") -> str:
     if any(tok in proc for tok in ("updog", "caddy", "nginx", "apache", "php", "uvicorn")):
         return "http_staging"
 
-    # Port-based hints (e.g. python3/ruby listener on 4444/9001 vs 8000)
-    if port in (4444, 4445, 9001, 9002, 1337, 8443):
+    # Port-based hints (Sliver mTLS default 8888, zero-loader HTTPS staging default 8443)
+    if port in (4444, 4445, 9001, 9002, 1337, 8888):
         return "reverse_shell_listener"
-    if port in (80, 8000, 8080, 8081, 8888):
+    if port in (80, 8000, 8080, 8081, 8443):
         return "http_staging"
     if port in (1080, 1081, 11601):
         return "tunnel_proxy"

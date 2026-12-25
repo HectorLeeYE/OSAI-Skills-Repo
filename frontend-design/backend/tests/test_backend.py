@@ -203,6 +203,109 @@ class BackendDryRunTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         data = json.loads(proc.stdout)
         self.assertTrue(data["passed"])
+        checks_by_key = {c["key"]: c for c in data["checks"]}
+        self.assertTrue(checks_by_key["code_dir"]["required"])
+        self.assertTrue(checks_by_key["screenshots_dir"]["required"])
+        self.assertFalse(checks_by_key["telemetry_dir"]["required"])
+        self.assertFalse(checks_by_key["inbox_dir"]["required"])
+        self.assertFalse(checks_by_key["state_dir"]["required"])
+
+    def test_flags_txt_ledgers_writer_mode_and_ansi_lint(self) -> None:
+        # 1. MODE= and flags.txt with ai_vector.txt + parity cross-check
+        (self.workspace / "flags.txt").write_text(
+            "[TIME]          2026-12-25 14:00:00 UTC\n"
+            "[HOSTNAME]      target-01\n"
+            "[IP]            10.10.50.21\n"
+            "[FLAG NAME]     local.txt\n"
+            "[FLAG CONTENTS] OS{mcp_command_injection_foothold_2026}\n\n"
+            "[TIME]          2026-12-25 14:15:00 UTC\n"
+            "[HOSTNAME]      target-02\n"
+            "[IP]            10.10.50.22\n"
+            "[FLAG NAME]     ai_vector.txt\n"
+            "[FLAG CONTENTS] a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4\n",
+            encoding="utf-8",
+        )
+        # 2. Driver ledgers: targets.md + credentials.md
+        (self.workspace / "targets.md").write_text(
+            "IP: 172.16.20.40\n"
+            "HOSTNAME: qdrant-internal\n"
+            "ROLE: Vector DB\n"
+            "PORTS / SERVICES: 6333/tcp\n"
+            "ROUTE / PIVOT: via target-01 ligolo0\n"
+            "CURRENT ACCESS: anonymous HTTP read\n"
+            "CLEANUP: none required\n",
+            encoding="utf-8",
+        )
+        (self.workspace / "credentials.md").write_text(
+            "ID: CRED-01\n"
+            "TYPE: API Key\n"
+            "PRINCIPAL: rag_admin\n"
+            "VALUE: sk-internal-9999\n"
+            "SOURCE: target-01 env\n"
+            "EXPECTED SCOPE: target-02 Qdrant\n",
+            encoding="utf-8",
+        )
+        # 3. Report agent log + report.md + ANSI escape check
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        (self.workspace / "report-agent-log.md").write_text(
+            f"## [{now_iso}] Pass #2 completed\n"
+            "Filled prose for target-01 steps 1-2.\n"
+            "Gaps:\n"
+            "- target-02 ai_vector.txt not yet in working-report-target-02.md\n",
+            encoding="utf-8",
+        )
+        (self.workspace / "report.md").write_text("# Final Report\nClean ASCII.\n", encoding="utf-8")
+        (self.workspace / "working-report-target-02.md").write_text(
+            "1) Queried Qdrant embedding vectors\n\n"
+            "```bash\ncurl -s http://172.16.20.40:6333/collections\n```\n\n"
+            "```text\n\x1b[32mOK\x1b[0m\n```\n",
+            encoding="utf-8",
+        )
+
+        snap = self.state.rebuild_snapshot()
+        self.assertEqual(snap.targets_config.engagement.mode, "evidence-only")
+        self.assertEqual(len(snap.flags), 2)
+        f1 = next(f for f in snap.flags if f.flag_name == "local.txt")
+        f2 = next(f for f in snap.flags if f.flag_name == "ai_vector.txt")
+        self.assertTrue(f1.in_working_report)
+        self.assertFalse(f2.in_working_report)
+
+        # Ledger targets & credentials merged
+        self.assertTrue(any(t.slug == "qdrant-internal" and t.cleanup == "none required" for t in snap.target_summaries))
+        self.assertTrue(any(c.user == "rag_admin" and c.source == "credentials.md" for c in snap.targets_config.credentials))
+
+        # Report agent status parsed
+        self.assertTrue(snap.report_agent.present)
+        self.assertEqual(snap.report_agent.status, "active")
+        self.assertTrue(snap.report_agent.report_md_exists)
+        self.assertEqual(snap.report_agent.skeleton_steps_count, 1)
+        self.assertEqual(snap.report_agent.prose_steps_count, 2)
+        self.assertTrue(len(snap.report_agent.reported_gaps) >= 1)
+
+        # Linter caught ANSI_ESCAPE, STEP_MISSING_SCREENSHOT, and FLAG_NOT_IN_REPORT
+        t2_issues = next(r for r in snap.report_readiness if r.target == "target-02").issues
+        t2_codes = {i.code for i in t2_issues}
+        self.assertIn("ANSI_ESCAPE", t2_codes)
+        self.assertIn("STEP_MISSING_SCREENSHOT", t2_codes)
+        self.assertIn("FLAG_NOT_IN_REPORT", t2_codes)
+
+        # Embeddings vector tracked & handoff block generated
+        emb_vec = next(v for v in snap.vector_coverage if v.vector == "Embeddings")
+        self.assertGreaterEqual(emb_vec.attempts, 1)
+        self.assertIn("OBJECTIVE:", snap.handoff_block)
+        self.assertIn("CONFIRMED FINDINGS / FLAGS:", snap.handoff_block)
+
+    def test_file_inbox_nudge_status_and_c2_port_roles(self) -> None:
+        # Without tmux_target, history status should immediately be inbox_only (not queued)
+        rec = enqueue_text_nudge(self.paths.inbox_dir, "Check flags.txt", None, "target-01")
+        self.assertEqual(rec.status, "inbox_only")
+        history = load_nudge_history(self.paths.inbox_dir, self.paths.telemetry_dir)
+        self.assertEqual(history[-1].status, "inbox_only")
+
+        # Sliver 8888 & zero-loader 8443 port role classification
+        mod = _load_collector_module()
+        self.assertEqual(mod.classify_process("unknown", 8888, ""), "reverse_shell_listener")
+        self.assertEqual(mod.classify_process("unknown", 8443, ""), "http_staging")
 
 
 if __name__ == "__main__":
