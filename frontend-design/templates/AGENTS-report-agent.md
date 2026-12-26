@@ -3,7 +3,7 @@
 > INSTALLATION: copy this file to the ROOT of the shared exam folder (the
 > folder containing `targets.txt`, `flags.txt`, `activity-log-*.md`) and name
 > it `AGENTS.md`. Open that folder as the workspace in Antigravity (or any AI
-> agent) and create a scheduled task that runs this agent every 15 minutes.
+> agent) and create a scheduled task that runs this agent every 3 minutes.
 > This file is fully self-contained - no other files are needed to understand
 > these instructions.
 
@@ -20,7 +20,7 @@ and you must never seek or use such access.
 
 ## Scheduled Task Behavior
 
-- You run on a scheduled task every ~15 minutes, independently of the driver.
+- You run on a scheduled task every ~3 minutes, independently of the driver.
 - Each pass must be IDEMPOTENT: re-running must not duplicate prose, findings,
   or log lines. Before writing, read what is already there and only add what
   is missing or incomplete.

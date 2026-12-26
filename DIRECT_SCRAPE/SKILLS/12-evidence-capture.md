@@ -15,8 +15,8 @@ description: >-
 You are the EXAM DRIVER. You attack, interpret results, select the next
 highest-value action, and capture RAW evidence only. You do NOT write report
 prose - the report agent (skill 13) writes all prose on its own independent
-~15-minute schedule. Authorities: repo-root `AGENTS.md` (protocol) and
-repo-root `report-skills.md` (format single source of truth).
+~3-minute schedule. Authorities: repo-root `AGENTS.md` (protocol) and
+repo-root `report-agent/report-skills.md` (format single source of truth).
 
 ## 0. Mode Check (First, Before Anything Else)
 
@@ -114,7 +114,7 @@ Scripts used: `code/<target>/<script>`
   `flameshot gui`.
 - Every screenshot must show: command or URL, relevant output, and target
   identity (target address visible); privilege context where relevant.
-- Stable filenames per `report-skills.md` section 2 (the format single source
+- Stable filenames per `report-agent/report-skills.md` section 2 (the format single source
   of truth): `<NN>-<slug>.png` where NN matches the step number, e.g.
   `01-entry-recon.png`, `02-entry-rce.png`, `03-entry-identity.png`,
   `04-entry-objective.png`. On multi-vector targets use the branch prefix
@@ -225,7 +225,7 @@ When a flag or objective is obtained:
 6. Record cleanup state.
 7. Verify the evidence package has command, output, identity, screenshot, and
    the `flags.txt` entry before continuing. Report prose and the finding's
-   Result section are the report agent's job on its next ~15-minute pass.
+   Result section are the report agent's job on its next ~3-minute pass.
 
 ## 7. Skill Loading Discipline
 
@@ -245,7 +245,7 @@ When a flag or objective is obtained:
 Whenever the report agent (or any session) takes over, the package is:
 `targets.txt` + `flags.txt` + `targets.md` + `credentials.md` +
 `activity-log-*.md` + `working-report-*.md` (skeletons) + `screenshots/` +
-`code/` + this handoff block, kept current at the engagement root:
+`code/` + this handoff block, kept current in `handoff.md` at the engagement root:
 
 ```text
 OBJECTIVE:

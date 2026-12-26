@@ -1,8 +1,9 @@
 # tools-to-install.txt - Kali PRE-EXAM provisioning list
 #
 # Purpose: an LLM parses this file and installs everything BEFORE the exam.
-# Execute top to bottom, once. Format per line:
-#     <name> | <install command> | <notes>
+# Execute top to bottom, once. Two line formats:
+#   Section 0 (SETTINGS):  <KEY> = <value>          - OPERATOR fills these in FIRST
+#   All other sections:     <name> | <install command> | <notes>
 # Lines starting with # are comments. Do not reorder sections.
 #
 # EXAM-DAY RULE: during the OSAI exam the agent must NOT reinstall/update any
@@ -14,9 +15,22 @@
 #
 # Target: Kali Linux rolling (x86_64). Run as a user with sudo.
 
+## 0) SETTINGS - operator fills in the VMware shared folder location HERE
+# The ONE shared folder between the Kali VM and the Windows host. Everything
+# else derives from these three values:
+#   HOST_SHARED_DIR  -> frontend-design/.env on the Windows host (dashboard reads it)
+#   SHARE_NAME       -> the VMware share name; Kali auto-mounts it at /mnt/hgfs/<SHARE_NAME>
+#   KALI_SHARED_MOUNT-> goes into targets.txt [PATHS] shared_root/working_dir/code_dir/screenshots_dir
+#                       (targets.txt lives IN the shared folder root)
+HOST_SHARED_DIR = <PASTE_WINDOWS_HOST_PATH e.g. C:\ExamShare>
+VMWARE_SHARE_NAME = <PASTE_SHARE_NAME e.g. osai-exam>
+KALI_SHARED_MOUNT = /mnt/hgfs/<VMWARE_SHARE_NAME>
+
 ## 1) Base update
-apt-update | sudo apt-get update && sudo apt-get upgrade -y | base for everything below
+apt-update | sudo apt-get update | refresh package lists ONLY - do NOT run apt-get upgrade before the exam (system upgrades can break pinned tool versions)
 timesync | sudo timedatectl set-ntp true | flags.txt timestamps come from Kali `date` - the clock MUST be right before the exam
+hgfs-verify | ls -la /mnt/hgfs/<VMWARE_SHARE_NAME>/ | on your partially-setup Kali open-vm-tools is already present; if the mount is empty, enable the share in the Kali VM settings (VMware: Settings > Options > Shared Folders) and re-run
+driver-workspace | cp -r /mnt/hgfs/<VMWARE_SHARE_NAME>/OSAI-Repo ~/OSAI-Repo | OPERATOR must first copy the OSAI repo into the shared folder (or scp it to Kali). This is the Kali DRIVER workspace - AGENTS.md + DIRECT_SCRAPE/ + collection/ + frontend-design/collector must all exist here; the driver writes evidence to the shared root via targets.txt [PATHS], NOT from this folder
 
 ## 2) apt packages (core recon / network / evidence)
 nmap | sudo apt-get install -y nmap | port scanning (collection/reconnaissance.md)
@@ -24,6 +38,7 @@ masscan | sudo apt-get install -y masscan | optional, loud - recon only
 ffuf | sudo apt-get install -y ffuf | web/AI endpoint fuzzing
 feroxbuster | sudo apt-get install -y feroxbuster | alternative fuzzer
 gobuster | sudo apt-get install -y gobuster | alternative dir/DNS fuzzer
+sqlmap | sudo apt-get install -y sqlmap | SQL injection (collection/initial-access.md; quiet levels first)
 seclists | sudo apt-get install -y seclists | wordlists (usually /usr/share/seclists)
 proxychains-ng | sudo apt-get install -y proxychains-ng | SOCKS proxying (binary: proxychains4)
 socat | sudo apt-get install -y socat | port relays
@@ -32,6 +47,7 @@ rlwrap | sudo apt-get install -y rlwrap | readline wrapper for nc listeners
 curl-git-unzip | sudo apt-get install -y curl git unzip ca-certificates | download/extract tooling
 dnsutils | sudo apt-get install -y dnsutils | dig/nslookup for recon
 smbclient | sudo apt-get install -y smbclient | SMB share access
+responder | sudo apt-get install -y responder | NetNTLMv2 capture on Kali (priv-esc credential-capture notes)
 netexec | sudo apt-get install -y netexec | post-auth enumeration (shares etc.); prereq for credspray (nxc binary). NOT for spraying - use credspray
 credspray | git clone https://github.com/strikoder/CredSpray.git /opt/osai-tools/CredSpray && chmod +x /opt/osai-tools/CredSpray/credspray.sh && sudo ln -sf /opt/osai-tools/CredSpray/credspray.sh /usr/local/bin/credspray | credential spraying/validation (spray + no-spray, password/hash files); nxc prerequisite comes from the apt netexec package - do NOT pip install netexec over it
 python3-impacket | sudo apt-get install -y python3-impacket | impacket-* (secretsdump, mssqlclient, GetUserSPNs, ...)
@@ -59,6 +75,7 @@ garak | pipx install garak | LLM vulnerability scanner
 pyrit | pipx install pyrit | Microsoft PyRIT AI red-team framework
 promptfoo | sudo npm install -g promptfoo | prompt-injection evaluation
 enum4linux-ng | pipx install enum4linux-ng | optional SMB/AD enumeration
+mssqlpwner | pipx install git+https://github.com/ScorpionesLabs/MSSqlPwner.git | MSSQL enum, linked servers, pass-the-hash (NOT on PyPI - install from the ScorpionesLabs GitHub repo)
 
 ## 6) C2 (install before the exam; exam-day use via collection/c2-sliver.md)
 sliver | curl -sL https://sliver.sh/install -o /tmp/sliver-install.sh && sudo bash /tmp/sliver-install.sh | official Sliver server+client installer (verified at sliver.sh)
@@ -69,6 +86,7 @@ sharphound | curl -sL https://github.com/SpecterOps/SharpHound/releases/latest/d
 
 ## 8) Windows-side binaries staged ON KALI (downloaded here, executed on targets only)
 procdump64 | curl -sL https://download.sysinternals.com/files/Procdump.zip -o /tmp/Procdump.zip && cd /tmp && unzip -o Procdump.zip procdump64.exe && mv procdump64.exe /opt/osai-tools/ | Sysinternals process dump (skill 11 pattern)
+rubeus | git clone https://github.com/GhostPack/Rubeus.git /opt/osai-tools/Rubeus-src | SOURCE only - GhostPack publishes no compiled binaries; build Rubeus.exe on the Windows dev VM (VS2022, .NET Framework) and stage it in /opt/osai-tools. Third-party precompiled copies exist but are signatured - never run raw
 
 ## 9) BloodHound CE (optional, heavy - needs Docker)
 docker | sudo apt-get install -y docker.io docker-compose-plugin && sudo systemctl enable --now docker && sudo usermod -aG docker $USER | only if you plan BloodHound CE; log out/in after

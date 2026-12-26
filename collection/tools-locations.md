@@ -46,6 +46,9 @@ parses and installs it - PRE-EXAM ONLY), 2) fill in this file's paths,
 | proxychains | `<PASTE_PATH>` | configs: `/etc/proxychains_<PURPOSE>.conf` |
 | netexec | `<PASTE_PATH>` | `netexec` is the crackmapexec rename - binary name is `netexec`. POST-AUTH enumeration only (--shares etc.); credential SPRAYING goes through credspray |
 | credspray | `<PASTE_PATH>` | credential spray/validation wrapper around nxc (strikoder/CredSpray); install via tools-to-install.txt. THE tool for spraying - see collection/pivoting.md section 3 |
+| responder | `<PASTE_PATH>` | NetNTLMv2 capture on Kali (MSSQL auth coercion, RFI->SMB); see collection/priv-esc.md service notes |
+| mssqlpwner | `<PASTE_PATH>` | MSSQL enumeration, linked servers, pass-the-hash (pipx) |
+| rubeus | `<PASTE_PATH>` | Windows PE staged on Kali; run on targets via Sliver execute-assembly - RBCD fallback (collection/priv-esc.md) |
 | impacket scripts | `<PASTE_DIR>` | mssqlclient, GetUserSPNs, secretsdump etc. |
 | bloodhound (+ data collectors) | `<PASTE_PATH>` | AD recon (priv-esc track C) |
 | sliver client | `<PASTE_PATH>` | C2 console - see collection/c2-sliver.md |
@@ -87,14 +90,21 @@ parses and installs it - PRE-EXAM ONLY), 2) fill in this file's paths,
   host against the shared folder; collector daemon
   (`kali-collector.py --targets ./targets.txt`) running in a separate Kali
   terminal; pre-flight check passes.
-- [ ] Shared folder mounted on BOTH the Kali VM and the report-agent Windows
-  VM (osai-report-skill.md section 6); report agent's scheduled ~15-min task
-  created on the report VM with `frontend-design/templates/AGENTS-report-agent.md`
-  copied to the shared folder root as `AGENTS.md`.
+- [ ] Shared folder location recorded in `collection/tools-to-install.txt`
+  section 0 (HOST_SHARED_DIR / VMWARE_SHARE_NAME / KALI_SHARED_MOUNT), the
+  Kali mount verified (`ls /mnt/hgfs/<SHARE_NAME>`), dashboard `.env` on the
+  Windows host has `HOST_SHARED_DIR=<HOST_SHARED_DIR>`, and `targets.txt`
+  `[PATHS]` in the shared root points at `<KALI_SHARED_MOUNT>`.
+- [ ] Shared folder visible to the report agent: on the Windows host it is the
+  HOST_SHARED_DIR already; on a separate report-agent VM, the same host folder
+  mounted there (report-agent/osai-report-skill.md section 6). Report agent's
+  scheduled ~3-min task created on that machine, with
+  `frontend-design/templates/AGENTS-report-agent.md` copied to the shared
+  folder root as `AGENTS.md` (or report-agent/*.md used if the repo is present).
 - [ ] sliver console starts; mtls listener starts; a test beacon generates.
 - [ ] zero-loader builds a test EXE on the dev VM (Encrypt.py + build.bat).
 - [ ] scp works in both directions between Kali and the dev VM over the LAN.
 - [ ] Exam portal credentials handy; control panel checked at exam start
   (machine list, proof types, point values - skill 00 section 3); report
   toolchain ready on the operator machine (pandoc + Eisvogel template, or
-  your chosen PDF path - report-skills.md references Eisvogel/Pandoc).
+  your chosen PDF path - report-agent/report-skills.md references Eisvogel/Pandoc).

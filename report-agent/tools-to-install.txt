@@ -1,0 +1,29 @@
+# report-agent/tools-to-install.txt - Windows report-agent machine provisioning + settings
+#
+# Same two formats as the Kali file (collection/tools-to-install.txt):
+#   Section 0 (SETTINGS):  <KEY> = <value>          - OPERATOR fills these in
+#   Other sections:        <name> | <install command> | <notes>
+# Lines starting with # are comments.
+#
+# This machine runs the REPORT AGENT only - NO attack/Kali tools belong here.
+# The report agent reads and writes markdown at the shared exam folder; it
+# needs no exploitation tooling.
+
+## 0) SETTINGS - operator fills in
+HOST_SHARED_DIR = <PASTE_WINDOWS_PATH_OF_SHARED_EXAM_FOLDER e.g. C:\ExamShare>
+REPORT_AGENT_DIR = <PASTE_PATH_OF_THIS_FOLDER e.g. C:\OSAI-Repo\report-agent>
+AGENT_CLI = <PASTE_HOW_YOU_LAUNCH_THE_AGENT e.g. the vibe/Antigravity command or task config>
+SCHEDULE_MINUTES = 3
+
+## 1) Agent platform (required)
+agent-cli | <PASTE_INSTALL_OR_LAUNCH_COMMAND_FOR_YOUR_AGENT_PLATFORM> | the report agent runtime; schedule it every SCHEDULE_MINUTES minutes; its workspace / working directory must be HOST_SHARED_DIR (the shared exam root), with REPORT_AGENT_DIR added as a readable working directory so it can load AGENTS.md + osai-report-skill.md + report-skills.md
+
+## 2) Report compilation (operator-side, optional - only if you compile the PDF on this machine)
+pandoc | winget install --id JohnMacFarlane.Pandoc -e | report.md -> PDF/docx (report-skills.md references Eisvogel/Pandoc)
+miktex | winget install --id MiKTeX.MiKTeX -e | LaTeX engine for pandoc PDF output (heavy - skip if you submit .md/.docx or compile elsewhere)
+eisvogel | <PASTE_COMMAND_TO_FETCH_eisvogel.latex_from_https://github.com/Wandmalfarbe/pandoc-latex-template_releases_into_your_pandoc_templates_dir> | optional PDF template; skip if not using pandoc PDF
+python | winget install --id Python.Python.3.12 -e | optional - only if you run helper scripts on this machine
+
+# END - after filling section 0 and installing, verify: the agent can READ
+# HOST_SHARED_DIR\targets.txt and flags.txt, and can WRITE working-report-*.md
+# prose + report.md + report-agent-log.md at HOST_SHARED_DIR.

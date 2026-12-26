@@ -9,12 +9,12 @@ criteria. Technique depth lives in `DIRECT_SCRAPE/SKILLS/`.
 | File | Phase / role |
 | :--- | :--- |
 | `reconnaissance.md` | Phase 1 - host/port/web/AI-endpoint recon, default tool flags, surface classification, exit criteria |
-| (no Phase 2 file by design) | Phase 2 - exploitation / initial access: choose the technique skill via the skill 00 section 8 matrix (`DIRECT_SCRAPE/SKILLS/` 03-11) |
+| `initial-access.md` | Phase 2 - foothold: default triage order per surface (web/MSSQL/SMB/SSH/AI), baseline-before-modified rule, exit criteria |
 | `priv-esc.md` | Phase 3 - privilege escalation: AI-layer, traditional host (Linux/Windows), domain/AD + mandatory flag checkpoint |
 | `pivoting.md` | Phase 4 - tunnels (chisel/ssh/socat/ligolo/Sliver), proxychains discipline, lateral movement |
 | `c2-sliver.md` | Supporting - minimal Sliver C2 (listener, beacon/session generation, beacon->session) |
 | `payload-zero-loader.md` | Supporting - zero-loader packing of Sliver shellcode across the two machines (Kali + Windows dev VM) |
-| `tools-locations.md` | OPERATOR-FILLED - fixed tool paths; the agent must not download tools during the exam |
+| `tools-locations.md` | OPERATOR-FILLED - fixed tool paths; exam-day rule: never reinstall/update present tools, install only missing ones via tools-to-install.txt (its AGENT RULE) |
 | `tools-to-install.txt` | Provisioning + fallback installer list (LLM-parseable `name | command | notes` lines). Pre-exam: run once. Exam-day: use ONLY to install a tool that is missing - never to reinstall/update present tools (tools-locations.md AGENT RULE) |
 
 ## Precedence (resolves any conflict between documents)
@@ -60,12 +60,12 @@ If two documents disagree on a command, the higher number in this list loses.
 Loop per target until its objectives are done:
 
 ```text
-reconnaissance.md -> exploitation via the matching DIRECT_SCRAPE technique skill (skill 00 section 8 matrix)
+reconnaissance.md -> initial-access.md (triage per surface + the matching DIRECT_SCRAPE technique skill per skill 00 section 8 matrix)
 -> priv-esc.md -> pivoting.md -> reconnaissance.md again on newly reachable hosts
 ```
 
 Repeat across targets; re-rank targets after every new credential, route, or
-privilege boundary (AGENTS.md Examination Workflow).
+privilege boundary (AGENTS.md Examination Workflow). Note that not every target will have an ai_vector.txt, trad_vector.txt and a proof.txt. They might have none or might have all 3.
 
 Time budget (24h proctored lab window; pass at 75/100 - skill 00 section 3):
 
@@ -76,8 +76,4 @@ Time budget (24h proctored lab window; pass at 75/100 - skill 00 section 3):
 3. Reserve the last 2-3 lab hours for evidence completion only: flags.txt
    cross-check, flag-shot screenshot verification, ledger completion. There is NO
    return to the lab after the window ends (skill 00 section 1).
-4. The 24h reporting window follows immediately. The report agent
-   (13-report-writer.md, on its own schedule) consumes the evidence package
-   from the shared exam root - keep the driver-side evidence complete and
-   current throughout (skill 12); the operator edits and submits report.md
-   and flags manually.
+

@@ -278,3 +278,89 @@ Verdict: FIX-THEN-READY -> all findings fixed. Highlights:
   real credentials (AGENTS.md confidentiality boundary).
 - Verified clean: all commands in collection/ match repo docs + tool syntax; ports
   8888/8443 consistent; no lab IPs; fences balanced; tokens canonical.
+
+ADDENDUM 2026-12-26 - FURTHER-DETAILS CONVERSION + COLLECTION COHERENCE ASSESSMENT:
+===============================================================================
+- collection/further-details.md converted into proper skills and ARCHIVED to
+  Archive/further-details.md: (1) MSSQL -> mssqlpwner (enum, linked servers,
+  PTH) + Responder NetNTLMv2 capture + LFI->RFI->SMB capture, (2) Rubeus as RBCD
+  fallback from a Windows foothold -> all now in collection/priv-esc.md
+  ("Service-specific & credential-capture notes" under Track B + Track C
+  delegation pointer). New tool rows: responder (apt), mssqlpwner (pipx),
+  rubeus (staged PE) added to tools-locations.md and tools-to-install.txt
+  (45 tool lines, 0 malformed).
+- Stale README row fixed (still said "must not download tools during the exam"
+  after the install-if-missing rule change).
+- CONFUSION ASSESSMENT of collection/ (automated checks + read-through): NO
+  confusion expected. (a) 8 files, each with a distinct role in the README index;
+  6 loadable skills have unique frontmatter names; README/tools-locations are
+  index/data files (no frontmatter needed). (b) All cross-file references resolve
+  (repo-root AGENTS.md, skills 00/12, wordlists, templates; runtime files
+  targets.txt/flags.txt/ledgers are engagement-root by design). (c) Precedence
+  hierarchy (AGENTS.md > collection/ > DIRECT_SCRAPE/SKILLS > reference/ >
+  Archive/) stated once in README and consistent with the SUPERSEDED banners.
+  (d) Ports/tokens consistent (8888 x9, 8443 x6; canonical tokens only).
+  (e) Install rule now uniform: never reinstall present tools; install missing
+  only via tools-to-install.txt. (f) Phase numbering 1/3/4 with an explicit
+  "no Phase 2 file by design" row (Phase 2 = DIRECT_SCRAPE technique skills via
+  the skill 00 section 8 matrix) - documented, not ambiguous.
+- REPORT-AGENT FOLDER MOVE (user did this 2026-12-26): osai-report-skill.md +
+  report-skills.md moved from repo root into report-agent/ (self-contained
+  folder for the report VM; new report-agent/README.md added). All 22 stale
+  root-path references repointed (AGENTS.md, root README.md, DESIGN.md,
+  frontend README.md, skills 12/13, collection/priv-esc.md, collection/
+  tools-locations.md); skill 13's "repo-root files" wording fixed; verified
+  zero bare refs remain. osai-report-skill.md section 6 (two-VM share) survived
+  the move intact.
+
+ADDENDUM 2026-12-26 (later) - FULL SETUP ASSESSMENT:
+====================================================
+FIXED during assessment: (1) mssqlpwner install corrected (not on PyPI ->
+pipx install git+https://github.com/ScorpionesLabs/MSSqlPwner.git); (2) Rubeus
+download URL removed (GhostPack publishes no binaries -> source clone + build
+on dev VM); (3) Kali driver workspace step added to tools-to-install.txt
+(driver-workspace line) + AGENTS.md "Workspaces" section (driver = Kali repo
+copy, writer = shared root - prevents AGENTS.md auto-load collision);
+(4) handoff block filename pinned to handoff.md (AGENTS.md + skill 12 section 8);
+(5) apt-update/open-vm-tools lines restored in tools-to-install.txt after
+being found absent (apt-update now update-only, no upgrade).
+RAISED for operator decision / dry-run verification (see chat 2026-12-26):
+report-agent loading mechanism on host (copy report-agent/*.md into exam root
+vs self-contained AGENTS.md template); concurrent driver/writer edits to
+working-report-*.md over HGFS (no real locking - append via >>, mtime re-check);
+no backup of shared exam root (add periodic snapshot); proctoring compliance of
+host-side Docker + AI agent (confirm with OffSec); traditional initial-access
+methodology gap (skill 00 section 8 admits none; Phase 2 defers to AI-focused
+skills); HGFS performance with screenshots; dry-run verification of credspray
+interactive prompt, mssqlpwner git install, Rubeus build, ligolo go install,
+SharpHound asset name, responder apt name.
+
+ADDENDUM 2026-12-26 (later) - OPERATOR DECISIONS IMPLEMENTED:
+=============================================================
+1) open-vm-tools line removed per operator (partially-setup Kali only);
+   hgfs-verify note reworded accordingly. apt-update kept as update-only.
+2) report-agent/ is now self-contained for handoff: new report-agent/AGENTS.md
+   (writer entry point: role, evidence root = HOST_SHARED_DIR from
+   ./tools-to-install.txt, pass procedure delegates to ./osai-report-skill.md +
+   ./report-skills.md, boundaries inlined) + report-agent/tools-to-install.txt
+   (Windows-side SETTINGS placeholders HOST_SHARED_DIR / REPORT_AGENT_DIR /
+   AGENT_CLI / SCHEDULE_MINUTES + optional winget installs pandoc/miktex/
+   eisvogel/python). Validated: 5 tool lines + 4 settings keys, 0 malformed.
+3) payload-zero-loader.md reworked to OPERATOR-MANUAL model: Kali driver
+   generates beac.bin only, then raises an OPERATOR REQUEST via (a) an
+   activity-log [INFO] entry "OPERATOR ACTION REQUIRED" with the verbatim
+   command block (surfaces on the dashboard Live Activity Feed) and
+   (b) operator-request.md at the shared exam root; Windows build/stage steps
+   consolidated into 3.3 OPERATOR-MANUAL; driver resumes at 3.4 by polling
+   ~/stage + staging self-test. NOTE: dashboard nudge console is
+   operator->agent only; no agent->operator popup exists today.
+4) Report agent schedule changed 15 -> 3 minutes across all docs (AGENTS.md,
+   skills 00/12/13, report-agent/*, collection/*, template); verified no stale
+   15-min refs remain.
+5) No-backup risk accepted by operator (recorded).
+6) Traditional initial access: created collection/initial-access.md (Phase 2
+   default triage per surface, tokenized, baseline-before-modified rule) -
+   answers "leave it to the AI" with a thin defaults layer instead of full
+   prescription; README index + exam loop updated; sqlmap added to
+   tools-to-install.txt. Kali install file now 48 tool lines + 3 settings,
+   0 malformed; all fences balanced; no stale section refs.

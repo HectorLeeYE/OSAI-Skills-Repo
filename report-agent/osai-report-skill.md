@@ -1,7 +1,7 @@
 ---
 name: osai-live-report-tracker
 description: >-
-  Report-agent workflow for OSAI assessments: runs independently on a ~15-minute
+  Report-agent workflow for OSAI assessments: runs independently on a ~3-minute
   schedule, consumes the exam driver's evidence package (activity logs, skeleton
   working-reports, screenshots, code archive, ledgers), and writes all report
   prose, finding blocks, and the final report per report-skills.md. Not used by
@@ -12,7 +12,7 @@ description: >-
 # OSAI Report Agent Workflow (Writer)
 
 You are the REPORT AGENT. You do not attack targets. You run independently of
-the exam driver on a ~15-minute schedule (cron `*/15 * * * *`, a systemd
+the exam driver on a ~3-minute schedule (cron `*/3 * * * *`, a systemd
 timer, or your platform's scheduled-loop feature) and turn the driver's raw
 evidence package into report prose. The driver never waits for you and you
 never interrupt it.
@@ -91,7 +91,7 @@ and needs no other files.
 
 ## 5. Scheduling Notes
 
-- Recommended: cron `*/15 * * * *` running your agent CLI with this skill
+- Recommended: cron `*/3 * * * *` running your agent CLI with this skill
   loaded, or your platform's scheduled-loop equivalent. The pass must be
   idempotent - re-running it must not duplicate prose or findings.
 - If the driver is mid-write when you read a file, skip that file this pass
@@ -99,19 +99,22 @@ and needs no other files.
 - You may also be invoked manually for a final full pass after the exam
   window closes (within the 24-hour reporting window).
 
-## 6. Shared Exam Folder Across Two VMs (Driver VM + This VM)
+## 6. Shared Exam Folder (Kali VM + Report-Agent Machine)
 
-The exam driver runs on one machine (Kali) and you run on a SEPARATE Windows
-VM. The evidence package only reaches you if both machines see the SAME
-folder - the shared exam root from `targets.txt` `[PATHS]` `shared_root`
-(for example the VMware shared folder `/mnt/hgfs/osai-exam` on Kali, shared
-from the host as `C:\ExamShare`).
+The exam driver runs on the Kali VM; you run on the WINDOWS HOST (simplest -
+the shared folder is already there, e.g. `C:\ExamShare`) or on a separate
+Windows VM. The evidence package only reaches you if you see the SAME folder -
+the shared exam root from `targets.txt` `[PATHS]` `shared_root` (the VMware
+shared folder `/mnt/hgfs/osai-exam` on Kali, shared from the host as
+`C:\ExamShare`).
 
 Operator setup (verify before the exam, not during it):
 
-1. The host folder holding the exam root is shared to BOTH VMs: the Kali VM
-   (VMware shared folder, mounted at `/mnt/hgfs/<share>`) AND this Windows VM
-   (a second VMware shared folder of the same host folder, or a Windows
+1. The host folder holding the exam root is shared to the Kali VM (VMware
+   shared folder, mounted at `/mnt/hgfs/<share>`). If you run on the HOST, no
+   extra sharing is needed - open `C:\ExamShare` (or whatever the host path is)
+   directly. If you run on a SEPARATE Windows VM, mount the same host folder
+   there (a second VMware shared folder of the same host folder, or a Windows
    network share of `C:\ExamShare` mapped to a drive letter).
 2. Your workspace root IS that folder - the directory containing
    `targets.txt`. All paths in this skill are relative to it. If your agent

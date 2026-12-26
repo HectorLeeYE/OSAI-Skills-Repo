@@ -16,7 +16,7 @@ During OffSec OSAI challenge labs and the 24-hour exam, running autonomous or se
 - Which targets, credentials, lab questions, and flags from `targets.txt` are done vs. blocked?
 - What attack methods have already been tried and why did they fail?
 - What does the discovered network and AI architecture look like, and which listeners, reverse shells, or pivot tunnels are currently alive on Kali?
-- Are `working-report-<target>.md` and `screenshots/<target>/` staying compliant with `osai-report-skill.md`?
+- Are `working-report-<target>.md` and `screenshots/<target>/` staying compliant with `report-agent/osai-report-skill.md`?
 
 ### Core Design Goals
 1. **Dockerized on Windows Host**: Single `docker compose up` on Windows reading a VMware shared folder mounted from Kali — zero heavy UI stack inside Kali.
@@ -28,7 +28,7 @@ During OffSec OSAI challenge labs and the 24-hour exam, running autonomous or se
 
 ### Non-Goals
 - No autonomous AI-to-AI steering (Observer AI can draft nudges, never auto-dispatch them) and no general-purpose remote shell execution into Kali.
-- No replacing `osai-report-skill.md` as the source of truth for final exam reporting.
+- No replacing `report-agent/osai-report-skill.md` as the source of truth for final exam reporting.
 
 ---
 
@@ -231,7 +231,7 @@ Supported adapters:
 2. **`mistral-vibe` adapter**: Tails the `vibe_logs` path from `targets.txt` (mapping tool calls, command results, and assistant turns).
 3. **`generic` / `markdown-only` fallback**: Works with any CLI tool by watching workspace markdown updates and optional shell command hooks.
 
-### 5.3 Deterministic Workspace Parser (`osai-report-skill.md` Native)
+### 5.3 Deterministic Workspace Parser (`report-agent/osai-report-skill.md` Native)
 Zero-token real-time parsing of assessment files:
 - **`targets.txt`**: Seeds target list, initial topology nodes, credentials table, and objective/question checklist.
 - **`activity-log-<target>.md`**: Extracts every `### [YYYY-MM-DD HH:MM] <Title> [<STATUS>]`, `Action`, and `Command` -> powers Methods Tried, success/fail metrics, and repeated-failure grouping.
@@ -365,7 +365,7 @@ Designed via the **daisyUI Blueprint MCP server** (`workflowId: osai-dashboard-a
 
 4. **Folded Slide-Over Drawer: Report Readiness & Evidence Audit (`drawer-end`)**
    - Opened from the Report Readiness pill in Tab 1 (keeps primary navigation cleanly at 2 tabs):
-     - Per-target `osai-report-skill.md` compliance checks: sequential step numbering, missing/empty screenshots, missing `code/` scripts, non-ASCII line numbers, image blank-line spacing.
+     - Per-target `report-agent/osai-report-skill.md` compliance checks: sequential step numbering, missing/empty screenshots, missing `code/` scripts, non-ASCII line numbers, image blank-line spacing.
      - Unified **Screenshot Gallery** & **Code PoC Browser** across all targets.
 
 ---

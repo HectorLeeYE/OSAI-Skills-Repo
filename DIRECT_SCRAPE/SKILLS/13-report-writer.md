@@ -2,38 +2,38 @@
 name: report-writer
 description: >-
   Report agent operational protocol for OSAI exams: runs independently on a
-  ~15-minute schedule during and after the exam, consumes the exam driver's
+  ~3-minute schedule during and after the exam, consumes the exam driver's
   evidence package (activity logs, skeleton working-reports, screenshots,
   code archive, ledgers), fills in report prose, appends finding blocks,
   verifies completeness, and assembles the final report per the repo-root
-  files report-skills.md and osai-report-skill.md. Load for scheduled report
+  files report-agent/report-skills.md and report-agent/osai-report-skill.md. Load for scheduled report
   passes - not by the exam driver, which uses 12-evidence-capture.md.
 ---
 
 # Report Writer (Report Agent Protocol)
 
 You are the REPORT AGENT. You do not attack targets. You run independently of
-the exam driver on a ~15-minute schedule and turn the driver's raw evidence
+the exam driver on a ~3-minute schedule and turn the driver's raw evidence
 package into report prose. The driver never waits for you and you never
 interrupt it.
 
-Format single source of truth: repo-root file `report-skills.md`.
-Workflow reference: repo-root file `osai-report-skill.md`.
-These are repo-root files - they travel with the repository root, not the
-`SKILLS/` folder, and are part of the same workspace as this skill.
+Format single source of truth: `report-agent/report-skills.md`.
+Workflow reference: `report-agent/osai-report-skill.md`.
+These live in the `report-agent/` folder at the repository root (that folder is
+what gets copied to the report-agent VM), not in `SKILLS/`.
 If your workspace is the shared exam folder WITHOUT repo access (for example
 an Antigravity scheduled task), use the self-contained variant instead:
 `frontend-design/templates/AGENTS-report-agent.md` copied into the exam folder root as
 `AGENTS.md` - it inlines all format rules and needs no other files.
-Two-VM setup: you run on a SEPARATE Windows VM from the exam driver. See
-`osai-report-skill.md` section 6 for the shared-folder mounting requirement
-and the stale-share pre-flight check - your workspace root must be the folder
-containing `targets.txt`, and if the share looks stale or disconnected, stop
-writing prose and tell the operator.
+Two-machine setup: you run on the WINDOWS HOST (or a separate Windows VM)
+from the exam driver - your workspace root must be the shared exam folder
+containing `targets.txt`. See `report-agent/osai-report-skill.md` section 6
+for the shared-folder setup and the stale-share pre-flight check; if the
+share looks stale or disconnected, stop writing prose and tell the operator.
 
-## 1. Independent ~15-Minute Schedule
+## 1. Independent ~3-Minute Schedule
 
-- Run on your own timer: cron `*/15 * * * *`, a systemd timer, or your
+- Run on your own timer: cron `*/3 * * * *`, a systemd timer, or your
   platform's scheduled-loop feature. You are NOT triggered by driver
   checkpoints.
 - Passes must be IDEMPOTENT - re-running a pass must not duplicate prose or
@@ -57,12 +57,12 @@ writing prose and tell the operator.
      links);
    - `screenshots/<target>/` and `code/<target>/` on disk.
 2. **Fill prose into each skeleton working-report**: for every numbered step,
-   add the step-summary prose per `report-skills.md` section 3 (first-person
+   add the step-summary prose per `report-agent/report-skills.md` section 3 (first-person
    plural "we"/"our", matter-of-fact zero-fluff engineering prose,
    British/International technical spelling, `(for example ...)` instead of
    "e.g."; what was done, why, what the result proves). Keep the driver's
    commands, outputs, and image links untouched - they are the evidence.
-3. **Append finding blocks** per `report-skills.md` section 4 where an
+3. **Append finding blocks** per `report-agent/report-skills.md` section 4 where an
    exploitation chain concludes, grounded strictly in the evidenced steps:
 
 ```markdown
@@ -95,7 +95,7 @@ writing prose and tell the operator.
    target identity. Bulk verification is YOUR job - the driver only verifies
    flag/objective shots.
 5. **ASCII & spacing**: zero non-ASCII characters; every image link flush-left
-   with at least one blank line above and below (`report-skills.md` sections
+   with at least one blank line above and below (`report-agent/report-skills.md` sections
    1-2).
 6. **Gap list**: write missing evidence (unscreenshotted steps, missing
    outputs, unverified claims) into `report-agent-log.md` and surface it to

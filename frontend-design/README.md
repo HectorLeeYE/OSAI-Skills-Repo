@@ -5,7 +5,7 @@ Implementation of [DESIGN.md](DESIGN.md): a Dockerized human-in-the-loop operati
 ## Architecture
 
 - **`collector/kali-collector.py`**: Zero-dependency Python 3 stdlib daemon that runs inside Kali against the VMware shared folder (`/mnt/hgfs/<share>`). Handles startup Pre-Flight verification (`preflight.json`), live OS network telemetry (`kali-net.json`), agent log adapters (`opencode`, `mistral-vibe`, `generic` -> `agent-events.jsonl`), and guarded `.dashboard/inbox/nudges.jsonl` -> `tmux` delivery (`nudge-acks.jsonl`).
-- **`backend/`**: FastAPI + WebSocket server with HGFS/NTFS-safe `1.5s` stat-based polling, tolerant `targets.txt` + `activity-log-*.md` + `working-report-*.md` parsers, `osai-report-skill.md` compliance linter, repeated-failure loop heuristics, topology auto-extraction + `topology-overrides.json` merger, and pluggable Observer AI (`deterministic`, `openai_compat`, `cli_runner`, `antigravity`).
+- **`backend/`**: FastAPI + WebSocket server with HGFS/NTFS-safe `1.5s` stat-based polling, tolerant `targets.txt` + `activity-log-*.md` + `working-report-*.md` parsers, `report-agent/osai-report-skill.md` compliance linter, repeated-failure loop heuristics, topology auto-extraction + `topology-overrides.json` merger, and pluggable Observer AI (`deterministic`, `openai_compat`, `cli_runner`, `antigravity`).
 - **`frontend/`**: React + TypeScript + Vite + Tailwind CSS 4 + daisyUI 5 (`abyss` theme) + `lucide-react` + `@xyflow/react` SPA.
 
 ## Quick Start (Windows Host via Docker Compose)

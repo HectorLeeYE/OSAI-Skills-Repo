@@ -132,7 +132,7 @@ Rules:
 | Scoring, proof files, report rules, conventions, time budget | 00 Exam Overview (this file) | - |
 | Traditional-vector machine (web/AD/pivoting, trad_vector.txt) | NO dedicated skill yet - use 11 for pivoting patterns (chisel/SOCKS+proxychains, credential reuse, AD recon); traditional AD depth is a known coverage gap | - |
 | Live engagement start / evidence capture | 12 Evidence Capture (driver protocol - load first alongside this file) | one technique skill at a time per this matrix |
-| Report prose / findings / final report assembly | 13 Report Writer (report agent, runs on independent ~15-min schedule) | - |
+| Report prose / findings / final report assembly | 13 Report Writer (report agent, runs on independent ~3-min schedule) | - |
 
 ## 9. Shared ATLAS Mapping (AML IDs across all skills)
 

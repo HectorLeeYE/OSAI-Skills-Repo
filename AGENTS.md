@@ -8,7 +8,7 @@ This workspace coordinates an authorised OffSec OSAI examination using a
   the next highest-value action, and captures RAW evidence only. It does NOT
   write report prose.
 - **Report agent (writer)** - a separate agent session that runs
-  INDEPENDENTLY on a ~15-minute schedule (cron/timer, not triggered by the
+  INDEPENDENTLY on a ~3-minute schedule (cron/timer, not triggered by the
   driver). It consumes the evidence package and produces report prose,
   finding blocks, and the final report.
 
@@ -124,21 +124,23 @@ actions - re-read target files last).
 
 ### Report agent (writer) - independent schedule
 
-- Runs on its own ~15-minute timer (cron `*/15 * * * *`, systemd timer, or
+- Runs on its own ~3-minute timer (cron `*/3 * * * *`, systemd timer, or
   the agent platform's scheduled-loop feature). It is NOT triggered by
   driver checkpoints and does not interrupt the driver.
 - Consumes the evidence package (`targets.txt`, `flags.txt`, ledgers, activity
   logs, skeleton working-reports, screenshots, `code/`) and writes all prose:
   working-report summaries, `**Finding ...**` blocks, and the final
-  `report.md`, per `report-skills.md` (format single source of truth) and
-  `osai-report-skill.md` (writer workflow).
-- Runs on a SEPARATE Windows VM from the driver: the shared exam folder
-  (targets.txt `[PATHS]` `shared_root`, e.g. the VMware shared folder
-  `/mnt/hgfs/osai-exam` on Kali) must be mounted on the report-agent VM too
-  (second VMware shared folder of the same host folder, or a Windows network
-  share of it), and the report agent's workspace root must be that folder -
-  see `osai-report-skill.md` section 6. The driver writes ALL evidence under
-  `shared_root` so the writer sees it with no copy step.
+  `report.md`, per `report-agent/report-skills.md` (format single source of truth) and
+  `report-agent/osai-report-skill.md` (writer workflow).
+- Runs on the WINDOWS HOST (simplest - the shared exam folder is already there,
+  e.g. `C:\ExamShare`) or on a separate Windows VM. Either way, the report
+  agent's workspace root must be the shared exam folder from targets.txt
+  `[PATHS]` `shared_root` (the VMware shared folder `/mnt/hgfs/osai-exam` on
+  Kali): on the host it is directly visible; on a second VM, mount the same host
+  folder there (second VMware shared folder, or a Windows network share of
+  `C:\ExamShare`) - see `report-agent/osai-report-skill.md` section 6. The
+  driver writes ALL evidence under `shared_root` so the writer sees it with no
+  copy step.
 - Anti-fabrication: the report agent may state only what the evidence
   shows; it must list missing evidence explicitly and never invent
   commands, outputs, or results.
@@ -150,10 +152,20 @@ actions - re-read target files last).
 
 ### Evidence-package handoff contract
 
+Workspaces (avoids AGENTS.md collisions): the DRIVER runs from a Kali-side copy
+of this repo (`~/OSAI-Repo` - AGENTS.md, `DIRECT_SCRAPE/`, `collection/`,
+`frontend-design/collector` all live there) and writes evidence into the shared
+exam folder via `targets.txt` `[PATHS]`. The REPORT AGENT's workspace is the
+shared exam folder itself (`C:\ExamShare` on the host) with the writer
+instructions loaded from `report-agent/*.md` or the self-contained
+`AGENTS-report-agent.md` copied there as `AGENTS.md`. Never point BOTH agents'
+workspaces at the shared root - the auto-loaded `AGENTS.md` would collide and
+one agent would get the other's role instructions.
+
 Whenever the report agent (or any session) takes over, the package is:
 `targets.txt` + `flags.txt` + `targets.md` + `credentials.md` +
 `activity-log-*.md` + `working-report-*.md` (skeletons) + `screenshots/` +
-`code/` + this handoff block:
+`code/` + this handoff block, kept current in `handoff.md` at the engagement root:
 
 ```text
 OBJECTIVE:
@@ -281,7 +293,7 @@ verification; credential disclosure; flag or objective retrieval; portal
 acceptance; cleanup.
 
 Every screenshot shows: command or URL; relevant output; target identity;
-privilege context where relevant. Stable filenames per `report-skills.md`
+privilege context where relevant. Stable filenames per `report-agent/report-skills.md`
 section 2 (format single source of truth): `<NN>-<slug>.png` where NN matches
 the working-report step number; on multi-vector targets use the branch prefix
 (`A1-...`, `B1-...`):
@@ -319,7 +331,7 @@ When a flag or objective is obtained:
 6. record cleanup state;
 7. verify the evidence package has command, output, identity, screenshot, and
    the `flags.txt` entry before continuing. Report prose and the finding's
-   Result section are the report agent's job on its next ~15-minute pass.
+   Result section are the report agent's job on its next ~3-minute pass.
 
 ## Operator Nudge Inbox & Prompt-Injection Boundary
 
